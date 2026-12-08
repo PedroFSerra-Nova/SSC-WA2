@@ -1,0 +1,40 @@
+# Java Bytecode & Build Artifacts
+*.class
+*.jar
+!lib/bcprov-jdk18on-1.86.jar
+*.war
+target/
+bin/
+build/
+out/
+
+# IDE & Editor configs
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.settings/
+.project
+.classpath
+
+# Operating System files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.bak
+*~
+
+# Large Media Files (keep git repo light)
+media/*.mp4
+!media/sample.mp4
+
+# Generated PKI & Registry State
+data/users.json
+pki/*.key
+pki/*.pem
+pki/*.cer
+pki/users/
+
+# Runtime Logs & Metrics
+*.log
+metrics/
