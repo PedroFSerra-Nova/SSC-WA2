@@ -1,14 +1,14 @@
 package auth;
 
-import common.AuthCredentials;
-import common.AuthCredentials.AuthenticationProofCredential;
-import common.AuthCredentials.ClaimingCredential;
-import common.CryptoAsym;
-import common.MiniJson;
-import common.ProtocolHeader;
-import common.ProtocolMessage;
+import crypto.CryptoAsym;
 import pki.CertValidator;
 import pki.PkiSetup;
+import protocol.AuthCredentials;
+import protocol.AuthCredentials.AuthenticationProofCredential;
+import protocol.AuthCredentials.ClaimingCredential;
+import protocol.ProtocolHeader;
+import protocol.ProtocolMessage;
+import util.MiniJson;
 
 import java.io.*;
 import java.net.*;

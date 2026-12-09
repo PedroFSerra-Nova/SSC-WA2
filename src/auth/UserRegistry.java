@@ -1,7 +1,7 @@
 package auth;
 
-import common.CryptoAsym;
-import common.MiniJson;
+import crypto.CryptoAsym;
+import util.MiniJson;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

@@ -1,6 +1,8 @@
-package common;
+package protocol;
 
+import crypto.CryptoAsym;
 import pki.CertValidator;
+import util.MiniJson;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

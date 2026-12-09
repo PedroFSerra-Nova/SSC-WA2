@@ -1,11 +1,11 @@
 package auth;
 
-import common.CryptoAsym;
-import common.MiniJson;
-import common.ProtocolHeader;
-import common.ProtocolMessage;
+import crypto.CryptoAsym;
 import pki.CertValidator;
 import pki.PkiSetup;
+import protocol.ProtocolHeader;
+import protocol.ProtocolMessage;
+import util.MiniJson;
 
 import java.io.*;
 import java.net.Socket;

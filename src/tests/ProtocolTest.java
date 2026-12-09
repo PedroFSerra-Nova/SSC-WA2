@@ -1,16 +1,23 @@
-package common;
+package tests;
 
 import auth.AuthServer;
 import auth.MgmtClient;
-import common.AuthCredentials.AuthenticationProofCredential;
-import common.AuthCredentials.ClaimingCredential;
-import common.HandshakePayloads.*;
+import crypto.CipherSuite;
+import crypto.CryptoAsym;
+import crypto.CryptoEngine;
 import pki.CertValidator;
 import pki.PkiSetup;
+import protocol.AuthCredentials;
+import protocol.AuthCredentials.AuthenticationProofCredential;
+import protocol.AuthCredentials.ClaimingCredential;
+import protocol.HandshakePayloads.*;
+import protocol.ProtocolHeader;
+import protocol.ProtocolMessage;
 import proxy.ProxyAuthenticator;
 import proxy.ProxySocketServer;
 import proxy.ProxySocketServer.StreamMetrics;
 import server.StreamServer;
+import util.MiniJson;
 
 import java.io.*;
 import java.net.Socket;
@@ -25,8 +32,8 @@ import java.util.*;
  * Automated Verification, Security Attack & Benchmark Suite for 3S+ (WA2 MS1-MS8).
  *
  * Usage:
- *   java -cp "bin;lib/*" -ea common.ProtocolTest
- *   java -cp "bin;lib/*" common.ProtocolTest attack [ssHost=127.0.0.1] [ssPort=8081] [asHost=127.0.0.1] [asPort=8443] [pkiDir=pki]
+ *   java -cp "bin;lib/*" -ea tests.ProtocolTest
+ *   java -cp "bin;lib/*" tests.ProtocolTest attack [ssHost=127.0.0.1] [ssPort=8081] [asHost=127.0.0.1] [asPort=8443] [pkiDir=pki]
  */
 public class ProtocolTest {
 

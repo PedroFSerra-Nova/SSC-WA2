@@ -1,15 +1,15 @@
 package proxy;
 
-import common.AuthCredentials.AuthenticationProofCredential;
-import common.CipherSuite;
-import common.CryptoAsym;
-import common.CryptoEngine;
-import common.CryptoEngine.SessionKeyMaterial;
-import common.HandshakePayloads.*;
-import common.HttpUtil;
-import common.ProtocolHeader;
-import common.ProtocolMessage;
+import crypto.CipherSuite;
+import crypto.CryptoAsym;
+import crypto.CryptoEngine;
+import crypto.CryptoEngine.SessionKeyMaterial;
 import pki.CertValidator;
+import protocol.AuthCredentials.AuthenticationProofCredential;
+import protocol.HandshakePayloads.*;
+import protocol.ProtocolHeader;
+import protocol.ProtocolMessage;
+import util.HttpUtil;
 
 import java.io.*;
 import java.net.*;

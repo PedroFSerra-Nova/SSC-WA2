@@ -30,20 +30,56 @@
 
 ---
 
+## Project Structure
+
+```text
+SSC-WA2/
+├── lib/
+│   └── bcprov-jdk18on-1.86.jar   # Bouncy Castle provider (Argon2id, ECIES, ECDSA, X.509v3)
+├── media/
+│   └── sample.mp4                # Sample MP4 media file for streaming & demos
+├── scripts/
+│   ├── build.ps1 / build.sh      # Clean build helper scripts (Windows / Linux & macOS)
+│   └── run-tests.ps1 / .sh       # Build + run full automated verification & benchmarks
+├── src/
+│   ├── auth/                     # Authentication Server, MGMT Client, User Registry (MS1, MS2)
+│   ├── proxy/                    # Secure Proxy & AS Auth Client (MS3, MS5, MS6)
+│   ├── server/                   # Secure Stream Server & policy engine (MS4, MS5, MS7, MS8)
+│   ├── pki/                      # 3-tier X.509v3 PKI generator & certificate chain validator
+│   ├── crypto/                   # Ciphersuites, ECDH+HKDF key schedule, AEAD, ECIES, ECDSA, Argon2id
+│   ├── protocol/                 # 3S+ v2.0 framing, Claiming/Proof Credentials, Handshake payloads
+│   ├── util/                     # HTTP line parser & canonical JSON serializer/parser
+│   └── tests/                    # Automated security, functional & benchmark suite (ProtocolTest)
+├── pki/                          # Runtime-generated certificates & keys (gitignored)
+└── data/                         # Runtime-generated user registry (gitignored)
+```
+
+---
+
 ## Compilation
 
 Run from the repository root (`SSC-WA2/`):
 
-**Windows (PowerShell / CMD):**
+**Quick Script (Windows PowerShell):**
 ```powershell
-mkdir bin -Force
-javac -cp "lib/*" -d bin -sourcepath src src/pki/PkiSetup.java src/auth/AuthServer.java src/auth/MgmtClient.java src/server/StreamServer.java src/proxy/ProxySocketServer.java src/common/ProtocolTest.java
+.\scripts\build.ps1
 ```
 
-**Linux / macOS:**
+**Quick Script (Linux / macOS):**
+```bash
+./scripts/build.sh
+```
+
+**Manual `javac` (Windows PowerShell / CMD):**
+```powershell
+mkdir bin -Force
+javac -cp "lib/*" -d bin -sourcepath src src/pki/PkiSetup.java src/auth/AuthServer.java src/auth/MgmtClient.java src/server/StreamServer.java src/proxy/ProxySocketServer.java src/tests/ProtocolTest.java
+```
+
+**Manual `javac` (Linux / macOS):**
 ```bash
 mkdir -p bin
-javac -cp "lib/*" -d bin -sourcepath src src/pki/PkiSetup.java src/auth/AuthServer.java src/auth/MgmtClient.java src/server/StreamServer.java src/proxy/ProxySocketServer.java src/common/ProtocolTest.java
+javac -cp "lib/*" -d bin -sourcepath src src/pki/PkiSetup.java src/auth/AuthServer.java src/auth/MgmtClient.java src/server/StreamServer.java src/proxy/ProxySocketServer.java src/tests/ProtocolTest.java
 ```
 *(Note: replace `;` with `:` in `-cp "bin;lib/*"` on Linux/macOS.)*
 
@@ -97,11 +133,13 @@ After playback finishes, the Proxy terminal prints the Section 4 metrics (encryp
 
 Run the full self-contained test suite (`MS1`–`MS8`, PKI checks, account lockout, replay/downgrade/ECDH MitM/tampering attacks, E2E streaming across all 3 ciphersuites with mid-stream `REKEY`, and performance benchmarks):
 ```powershell
-java -cp "bin;lib/*" -ea common.ProtocolTest
+.\scripts\run-tests.ps1
+# or directly:
+java -cp "bin;lib/*" -ea tests.ProtocolTest
 ```
 
 ### Live Network Attack Simulator
 Against running `AuthServer` (8443) and `StreamServer` (8081):
 ```powershell
-java -cp "bin;lib/*" common.ProtocolTest attack 127.0.0.1 8081 127.0.0.1 8443 pki
+java -cp "bin;lib/*" tests.ProtocolTest attack 127.0.0.1 8081 127.0.0.1 8443 pki
 ```
