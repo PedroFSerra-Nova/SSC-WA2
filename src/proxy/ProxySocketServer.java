@@ -189,9 +189,32 @@ public class ProxySocketServer {
                     writeSimpleStatus(out, 401, "Unauthorized - Authenticate at http://localhost:" + port + "/");
                     return;
                 }
-                StreamMetrics metrics = streamFromOrigin(out, name, rangeHeader, DEFAULT_TOKEN_VALIDITY_SEC);
-                if (metrics != null) {
-                    printMetrics(metrics);
+                final boolean[] responseStarted = {false};
+                OutputStream trackedOut = new FilterOutputStream(out) {
+                    @Override public void write(int b) throws IOException {
+                        responseStarted[0] = true;
+                        out.write(b);
+                    }
+                    @Override public void write(byte[] b, int off, int len) throws IOException {
+                        responseStarted[0] = true;
+                        out.write(b, off, len);
+                    }
+                };
+                try {
+                    StreamMetrics metrics = streamFromOrigin(trackedOut, name, rangeHeader, DEFAULT_TOKEN_VALIDITY_SEC);
+                    if (metrics != null) {
+                        printMetrics(metrics);
+                    }
+                } catch (Exception e) {
+                    System.err.println("[Proxy Error] " + e.getMessage());
+                    if (!responseStarted[0]) {
+                        String msg = e.getMessage() != null ? e.getMessage() : "Bad Gateway";
+                        if (msg.toLowerCase(Locale.ROOT).contains("not found")) {
+                            writeSimpleStatus(out, 404, "Not Found");
+                        } else {
+                            writeSimpleStatus(out, 502, "Bad Gateway");
+                        }
+                    }
                 }
                 return;
             }
@@ -311,7 +334,9 @@ public class ProxySocketServer {
                     serverChain, authenticator.getTrustedRoot(), "3S-StreamServer");
 
             if (!sh.accepted()) {
-                CryptoAsym.ecdsaVerifyB64(serverLeaf.getPublicKey(), sh.canonicalBytesForSignature(), sh.serverSignatureB64());
+                if (!CryptoAsym.ecdsaVerifyB64(serverLeaf.getPublicKey(), sh.canonicalBytesForSignature(), sh.serverSignatureB64())) {
+                    throw new SecurityException("Invalid StreamServer ECDSA signature on rejection");
+                }
                 throw new SecurityException("StreamServer rejected ciphersuites: " + sh.rejectReason());
             }
 
