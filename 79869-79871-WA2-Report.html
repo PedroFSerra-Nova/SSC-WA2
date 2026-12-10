@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>3S+ – Secure Streaming Solution (Part II) Technical Report</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 15mm 15mm 15mm;
+    @bottom-center {
+      content: counter(page) " / " counter(pages);
+      font-family: "Latin Modern Roman", "Computer Modern", "Times New Roman", Georgia, serif;
+      font-size: 8.5pt;
+      color: #444;
+    }
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    font-family: "Latin Modern Roman", "Computer Modern", "Times New Roman", Georgia, serif;
+    font-size: 9.2pt;
+    line-height: 1.33;
+    color: #111;
+    margin: 0;
+    padding: 0;
+    text-align: justify;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+  }
+  .title-block {
+    text-align: center;
+    margin-bottom: 9px;
+    border-bottom: 1px solid #333;
+    padding-bottom: 7px;
+  }
+  .title-block h1 {
+    font-size: 13.6pt;
+    font-weight: bold;
+    line-height: 1.22;
+    margin: 0 0 6px 0;
+  }
+  .authors {
+    font-size: 9.6pt;
+    margin-bottom: 3px;
+  }
+  .affiliation {
+    font-size: 8.4pt;
+    color: #333;
+    font-style: italic;
+    line-height: 1.28;
+  }
+  .abstract-box {
+    margin: 7px 18px 9px 18px;
+    font-size: 8.65pt;
+    line-height: 1.30;
+  }
+  .abstract-title {
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 3px;
+    font-size: 9.1pt;
+  }
+  .keywords {
+    margin-top: 4px;
+    font-size: 8.4pt;
+  }
+  h2 {
+    font-size: 10.6pt;
+    font-weight: bold;
+    margin: 10px 0 4px 0;
+    border-bottom: 0.6px solid #bbb;
+    padding-bottom: 1.5px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 9.5pt;
+    font-weight: bold;
+    margin: 7px 0 3px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  p {
+    margin: 0 0 4.5px 0;
+  }
+  ul, ol {
+    margin: 2px 0 5px 0;
+    padding-left: 18px;
+  }
+  li {
+    margin-bottom: 2.5px;
+    text-align: left;
+  }
+  code, .mono {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 8.05pt;
+  }
+  code {
+    background-color: #f3f4f7;
+    padding: 0 1.2px;
+    border-radius: 2px;
+    overflow-wrap: break-word;
+    hyphens: none;
+    -webkit-hyphens: none;
+  }
+  .formula {
+    text-align: center;
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: 8.85pt;
+    margin: 4px 0 5px 0;
+    padding: 3.5px 6px;
+    background: #fafafa;
+    border-left: 2px solid #555;
+    break-inside: avoid;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 4px 0 7px 0;
+    font-size: 8.05pt;
+    line-height: 1.24;
+  }
+  table.keep-together {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  th, td {
+    padding: 3px 5px;
+    vertical-align: top;
+    text-align: left;
+  }
+  thead tr {
+    border-top: 1.4px solid #111;
+    border-bottom: 1px solid #111;
+    background-color: #f1f2f5;
+  }
+  tbody tr {
+    border-bottom: 0.5px solid #ddd;
+  }
+  tbody tr:last-child {
+    border-bottom: 1.4px solid #111;
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .caption {
+    font-size: 8.2pt;
+    font-style: italic;
+    margin: 2px 0 3px 0;
+    text-align: center;
+    break-after: avoid;
+  }
+  .figure-wrap {
+    margin: 5px 0 7px 0;
+    text-align: center;
+    break-inside: avoid;
+  }
+  .figure-wrap svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+  .two-col-note {
+    font-size: 8.4pt;
+    text-align: left;
+    background: #f8f9fb;
+    border: 0.7px solid #cfd4dc;
+    border-left: 2.5px solid #2b4c7e;
+    padding: 4.5px 7px;
+    margin: 4px 0 6px 0;
+    break-inside: avoid;
+  }
+  .code-box {
+    text-align: left;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 7.6pt;
+    line-height: 1.35;
+    background: #f7f8fa;
+    border: 0.7px solid #cfd4dc;
+    border-left: 2.5px solid #2b4c7e;
+    padding: 5px 8px;
+    margin: 5px 0 7px 0;
+    break-inside: avoid;
+    overflow-wrap: break-word;
+  }
+  .code-box .box-title {
+    font-family: "Latin Modern Roman", "Computer Modern", "Times New Roman", Georgia, serif;
+    font-size: 8.45pt;
+    font-weight: bold;
+    color: #183a6b;
+    margin-bottom: 3px;
+  }
+  .code-box .schema-line {
+    margin: 1.5px 0;
+  }
+  .badge-pass {
+    display: inline-block;
+    font-family: "Consolas", monospace;
+    font-size: 7.4pt;
+    font-weight: bold;
+    color: #0e5a2f;
+    background: #e6f5ec;
+    border: 0.5px solid #8bc9a3;
+    padding: 0.5px 4px;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="title-block">
+  <h1>3S+ &ndash; Secure Streaming Solution (Part II):<br>
+  Design, Implementation, and Experimental Evaluation of an Authenticated Real-Time Media Streaming Architecture</h1>
+  <div class="authors">
+    <strong>Rodrigo Oliveira</strong> (Student No. 79869, <code>@Rodrigo-Oliveira-NOVA</code>) &nbsp;&bull;&nbsp;
+    <strong>Pedro Serra</strong> (Student No. 79871, <code>@PedroFSerra-Nova</code>)
+  </div>
+  <div class="affiliation">
+    Department of Computer Science, NOVA School of Science and Technology (FCT NOVA)<br>
+    Computer Systems Security (CSS) &ndash; 2026/2027, 1st Semester &ndash; Mandatory Work Assignment #2 &ndash; December 2026
+  </div>
+</div>
+
+<div class="abstract-box">
+  <div class="abstract-title">Abstract</div>
+  Secure real-time MPEG-4 media streaming over untrusted networks requires end-to-end confidentiality, frame-level integrity, multi-factor user and proxy authentication, and dynamic cryptographic agility without relying on static pre-shared configuration secrets. This report presents the design, implementation, and experimental evaluation of <strong>3S+ (Secure Streaming Solution &ndash; Part II, protocol v2.0)</strong>, which extends our Work Assignment #1 streaming system by introducing a pre-provisioned 3-tier X.509v3 Public Key Infrastructure (<code>secp256r1</code>), a persistent <em>Authentication Server</em> (<code>AuthServer</code>) inspired by an <em>Extended Kerberos v5</em> ticket-issuing model, and a TLS 1.3-inspired authenticated streaming protocol. The <code>MGMT API</code> supports ECIES-encrypted and ECDSA-signed user lifecycle management backed by <strong>Argon2id</strong> password verifiers, while the strict two-message <code>AUTH API</code> issues short-lived (30&ndash;150&nbsp;s) <code>ES256</code> JWT <em>Authentication-Proof Credentials</em> bound to the user, proxy public key, audience, and challenge nonce. Between the <code>Secure Proxy</code> and <code>Stream Server</code>, a 3-step authenticated ephemeral ECDH handshake negotiates <code>TLS_AES_128_GCM_SHA256</code>, <code>TLS_AES_256_GCM_SHA384</code>, or <code>TLS_CHACHA20_POLY1305_SHA256</code> with anti-downgrade transcript hashing and RFC&nbsp;5869 HKDF directional key separation, followed by AEAD media delivery and mid-stream <code>Type 6 REKEY</code> epoch ratcheting every 256 blocks. Automated validation and live attack tests on JDK&nbsp;25 confirm 100% rejection of replay, forgery, expiry, lockout, downgrade, and ECDH MitM attacks, achieving byte-exact media recovery with <strong>+1.00%</strong> wire overhead and throughput up to <strong>84.94&nbsp;MB/s</strong>.
+  <div class="keywords">
+    <strong>Keywords:</strong> User Authentication &bull; Extended Kerberos v5 &bull; X.509v3 PKI &bull; ECDSA &bull; ECIES &bull; Argon2id &bull; JWT &bull; Ephemeral ECDH &bull; HKDF &bull; AEAD &bull; Key Ratcheting &bull; MPEG-4 Streaming.
+  </div>
+</div>
+
+<h2>1. Introduction &amp; Design Rationale</h2>
+<p>
+In Work Assignment #1 (<code>3S</code> Part&nbsp;I), we protected the communication channel between the <code>ProxySocketServer</code> and <code>StreamServer</code> using a custom binary protocol keyed by static pre-shared symmetric keys stored in external XML files (<code>proxycrypto.config</code> and <code>sservercrypto.config</code>). While effective against passive eavesdropping and basic stream tampering, that baseline lacked user-level authentication, cryptographic identity management, third-party authorization tickets, and policy-driven ciphersuite negotiation.
+</p>
+<p>
+<strong>3S+ (Part&nbsp;II, v2.0)</strong> addresses these limitations across all eight project milestones (<code>MS1</code>&ndash;<code>MS8</code>) by introducing: (1) a pre-provisioned 3-tier X.509v3 PKI anchored at <code>3S-Root-CA</code>; (2) an <em>Authentication Server</em> exposing a secure <code>MGMT API</code> and a strict two-message <code>AUTH API</code> following an <em>Extended Kerberos v5</em> ticket model; (3) a <code>Secure Proxy</code> enforcing multi-factor authentication and ticket caching; and (4) an upgraded <code>Stream Server</code> that validates JWT tickets, negotiates TLS&nbsp;1.3-inspired ciphersuites, executes an authenticated ephemeral ECDH + HKDF handshake, and streams AEAD-protected blocks with mid-stream epoch ratcheting.
+</p>
+
+<div class="two-col-note">
+  <strong>Transport vs. Application-Layer Security Justification (FAQ Compliance):</strong> Following the WA2 guidelines, <code>3S+</code> operates directly over standard TCP sockets with explicit 9-byte application-layer framing (<code>ProtocolHeader</code> v2.0) rather than delegating security to TLS/HTTPS sockets. Wrapping interactions inside TLS would obscure protocol mechanics and does not satisfy application-level requirements such as ECIES password-proof encapsulation, two-signature <code>ClaimingCredential</code> verification, JWT holder-of-key binding, explicit transcript anti-downgrade, or mid-stream <code>Type 6</code> epoch ratcheting. Implementing all cryptographic guarantees explicitly at the application layer provides complete observability, formal control, and deterministic attack testing.
+</div>
+
+<h2>2. System Architecture &amp; Pre-Provisioned 3-Tier X.509v3 PKI</h2>
+<p>
+Figure&nbsp;1 depicts the four-tier <code>3S+</code> architecture: the local <em>Web Browser</em>, the <em>Secure Proxy</em> (<code>proxy.ProxySocketServer</code>, <code>proxy.ProxyAuthenticator</code>), the <em>Authentication Server</em> (<code>auth.AuthServer</code>, <code>auth.UserRegistry</code>, <code>auth.MgmtClient</code>), and the <em>Secure Stream Server</em> (<code>server.StreamServer</code>). All entities share the <code>pki</code>, <code>crypto</code>, <code>protocol</code>, and <code>util</code> packages, compiled with Bouncy Castle (<code>bcprov-jdk18on-1.86.jar</code>) on Oracle JDK&nbsp;25.
+</p>
+
+<div class="figure-wrap">
+  <svg viewBox="0 0 760 218" width="730" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#222"/>
+      </marker>
+      <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1e4d8c"/>
+      </marker>
+    </defs>
+
+    <!-- PKI Trust Banner -->
+    <rect x="12" y="6" width="736" height="30" rx="4" fill="#eef3fa" stroke="#5b7fb3" stroke-width="1" stroke-dasharray="4,2"/>
+    <text x="380" y="19" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#183a6b">Pre-Provisioned 3-Tier X.509v3 PKI (secp256r1 / SHA256withECDSA)</text>
+    <text x="380" y="31" text-anchor="middle" font-size="8.2" fill="#2d4a73">Root CA (CN=3S-Root-CA, pathLen=1)  &#8594;  Intermediate CA (CN=3S-Intermediate-CA, pathLen=0)  &#8594;  Leaf Chains: as, ss, proxy, admin, users/*</text>
+
+    <!-- MgmtClient -->
+    <rect x="12" y="54" width="128" height="54" rx="4" fill="#f7f7f9" stroke="#333" stroke-width="1.2"/>
+    <text x="76" y="71" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#111">Admin / MgmtClient</text>
+    <text x="76" y="84" text-anchor="middle" font-size="8" fill="#444">auth.MgmtClient</text>
+    <text x="76" y="96" text-anchor="middle" font-size="7.8" fill="#555">admin-chain.pem + admin.key</text>
+
+    <!-- AuthServer -->
+    <rect x="218" y="48" width="182" height="66" rx="4" fill="#f3f8f3" stroke="#2c6b3f" stroke-width="1.3"/>
+    <text x="309" y="64" text-anchor="middle" font-size="9.8" font-weight="bold" fill="#144523">Authentication Server (:8443)</text>
+    <text x="309" y="77" text-anchor="middle" font-size="8" fill="#222">auth.AuthServer (Extended Kerberos v5)</text>
+    <text x="309" y="89" text-anchor="middle" font-size="7.8" fill="#333">MGMT API (Type 10/11) | AUTH API (Type 20/21)</text>
+    <text x="309" y="102" text-anchor="middle" font-size="7.8" fill="#555">UserRegistry (data/users.json, Argon2id)</text>
+
+    <!-- Browser -->
+    <rect x="12" y="142" width="128" height="60" rx="4" fill="#f7f7f9" stroke="#333" stroke-width="1.2"/>
+    <text x="76" y="160" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#111">Web Browser Client</text>
+    <text x="76" y="173" text-anchor="middle" font-size="8" fill="#444">HTML5 &lt;video&gt; + /login</text>
+    <text x="76" y="186" text-anchor="middle" font-size="7.8" fill="#555">http://localhost:8080/</text>
+
+    <!-- Secure Proxy -->
+    <rect x="218" y="138" width="182" height="68" rx="4" fill="#fff9ef" stroke="#996315" stroke-width="1.3"/>
+    <text x="309" y="154" text-anchor="middle" font-size="9.8" font-weight="bold" fill="#6b4208">Secure Proxy (:8080)</text>
+    <text x="309" y="167" text-anchor="middle" font-size="8" fill="#222">ProxySocketServer + ProxyAuthenticator</text>
+    <text x="309" y="179" text-anchor="middle" font-size="7.8" fill="#333">JWT Cache | Ephemeral ECDH + HKDF</text>
+    <text x="309" y="192" text-anchor="middle" font-size="7.8" fill="#555">proxy-chain.pem + user.key + Metrics</text>
+
+    <!-- Stream Server -->
+    <rect x="526" y="138" width="222" height="68" rx="4" fill="#f4f3fa" stroke="#453b82" stroke-width="1.3"/>
+    <text x="637" y="154" text-anchor="middle" font-size="9.8" font-weight="bold" fill="#272059">Secure Stream Server (:8081)</text>
+    <text x="637" y="167" text-anchor="middle" font-size="8" fill="#222">server.StreamServer (Policy + AEAD)</text>
+    <text x="637" y="179" text-anchor="middle" font-size="7.8" fill="#333">JWT + Proxy Verify | Suites 0x1301/02/03</text>
+    <text x="637" y="192" text-anchor="middle" font-size="7.8" fill="#555">ss-chain.pem | media/*.mp4 (4096 B blk)</text>
+
+    <!-- Arrows -->
+    <!-- Mgmt -> AS -->
+    <line x1="140" y1="80" x2="215" y2="80" stroke="#222" stroke-width="1.15" marker-end="url(#arr)"/>
+    <text x="177" y="72" text-anchor="middle" font-size="7.6" fill="#111">1. ECIES+ECDSA</text>
+    <text x="177" y="92" text-anchor="middle" font-size="7.4" fill="#444">Register/Mod/Del</text>
+
+    <!-- Browser <-> Proxy -->
+    <line x1="140" y1="163" x2="215" y2="163" stroke="#222" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="215" y1="181" x2="140" y2="181" stroke="#222" stroke-width="1.15" marker-end="url(#arr)"/>
+    <text x="177" y="157" text-anchor="middle" font-size="7.5" fill="#111">HTTP GET/Range</text>
+    <text x="177" y="193" text-anchor="middle" font-size="7.5" fill="#111">Plaintext MP4</text>
+
+    <!-- Proxy <-> AS -->
+    <line x1="296" y1="138" x2="296" y2="116" stroke="#1e4d8c" stroke-width="1.2" marker-end="url(#arrBlue)"/>
+    <line x1="322" y1="116" x2="322" y2="138" stroke="#1e4d8c" stroke-width="1.2" marker-end="url(#arrBlue)"/>
+    <text x="366" y="129" text-anchor="middle" font-size="7.5" fill="#1e4d8c">2. Claim (T20) / JWT APC (T21)</text>
+
+    <!-- Proxy <-> SS -->
+    <line x1="400" y1="161" x2="523" y2="161" stroke="#222" stroke-width="1.2" marker-end="url(#arr)"/>
+    <line x1="523" y1="182" x2="400" y2="182" stroke="#222" stroke-width="1.2" marker-end="url(#arr)"/>
+    <text x="462" y="154" text-anchor="middle" font-size="7.5" fill="#111">3. T1 ClientHello, T3 Finished</text>
+    <text x="462" y="195" text-anchor="middle" font-size="7.5" fill="#111">4. T2 Hello, T4/T6/T5 Stream</text>
+
+    <!-- Trust Dotted Lines -->
+    <line x1="309" y1="36" x2="309" y2="48" stroke="#5b7fb3" stroke-width="1" stroke-dasharray="2,2"/>
+    <line x1="637" y1="36" x2="637" y2="138" stroke="#5b7fb3" stroke-width="1" stroke-dasharray="2,2"/>
+  </svg>
+  <div class="caption">Figure 1: System architecture of 3S+ (Work Assignment #2) with 3-tier X.509v3 PKI trust anchor.</div>
+</div>
+
+<h3>2.1 Pre-Provisioned 3-Tier X.509v3 PKI (<code>pki.PkiSetup</code> &amp; <code>pki.CertValidator</code>)</h3>
+<p>
+During setup, <code>PkiSetup.bootstrapDefaultPki()</code> generates a 3-tier X.509v3 hierarchy using <code>secp256r1</code> ECDSA keys and <code>SHA256withECDSA</code> signatures:
+</p>
+<ul>
+  <li><strong>Root CA:</strong> Self-signed anchor (<code>CN=3S-Root-CA, O=FCT-NOVA-CSS, C=PT</code>) with 3-year validity, critical <code>BasicConstraints(pathLen=1)</code>, and <code>KeyUsage=keyCertSign|cRLSign</code>.</li>
+  <li><strong>Intermediate CA:</strong> Signed by the Root CA (<code>CN=3S-Intermediate-CA</code>) with critical <code>BasicConstraints(pathLen=0)</code> and <code>KeyUsage=keyCertSign|cRLSign</code>.</li>
+  <li><strong>Entity &amp; User Leaf Chains:</strong> End-entity chains (<code>as-chain.pem</code> for <code>3S-AuthServer</code>, <code>ss-chain.pem</code> for <code>3S-StreamServer</code>, <code>proxy-chain.pem</code> for <code>3S-Proxy</code>, and <code>admin-chain.pem</code> for <code>3S-Admin</code>; 3-year validity) plus per-user chains minted upon registration at <code>pki/users/&lt;safeId&gt;-chain.pem</code> (1-year validity), each carrying critical <code>BasicConstraints(false)</code> and <code>KeyUsage=digitalSignature|keyAgreement</code>.</li>
+</ul>
+<p>
+Every endpoint validates peer chains via <code>CertValidator.verifyChain()</code>, which enforces: (1) non-empty chain, (2) <code>checkValidity(now)</code> on every certificate, (3) <code>BasicConstraints &ge; 0</code> on all issuer certificates, (4) strict Issuer/Subject DN chaining and signature verification along the path, (5) exact byte or signature anchoring to <code>trustedRoot</code>, and (6) leaf Common Name prefix validation.
+</p>
+
+<h3>2.2 Wire Framing &amp; Deterministic Canonical JSON (<code>protocol</code> &amp; <code>util</code>)</h3>
+<p>
+Because TCP provides an unframed byte stream, every <code>3S+</code> message is encapsulated as <code>Header (9 B) || Payload</code> in Big-Endian network byte order: <code>Version (2B = 2) || Release (2B = 0) || Type (1B) || PayloadSize (4B)</code>. For Denial-of-Service (DoS) mitigation, <code>ProtocolHeader.read()</code> rejects any negative length or payload exceeding <code>MAX_PAYLOAD_SIZE = 4 MiB</code> prior to buffer allocation, while <code>ProtocolMessage.readFrom()</code> uses <code>readFully()</code> to eliminate partial TCP reads. All signed JSON payloads are serialized using <code>MiniJson.toCanonicalBytes()</code>, which lexicographically sorts object keys so ECDSA signatures are byte-deterministic across components. Table&nbsp;1 summarizes all <code>3S+</code> v2.0 message types.
+</p>
+
+<div class="caption">Table 1: Complete 3S+ v2.0 wire protocol message registry (9-byte plaintext framing header).</div>
+<table>
+  <thead>
+    <tr>
+      <th style="width:9%;">Type</th>
+      <th style="width:22%;">Identifier</th>
+      <th style="width:22%;">Direction</th>
+      <th style="width:47%;">Purpose &amp; Cryptographic Protection</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="num"><code>10 / 11</code></td><td><code>MGMT_REQ / MGMT_RESP</code></td><td>Admin/Proxy &harr; AS</td><td>User CRUD (<code>REGISTER</code>, <code>MODIFY</code>, <code>DELETE</code>, <code>GET</code>); ECIES body + ECDSA sig + nonce.</td></tr>
+    <tr><td class="num"><code>20 / 21</code></td><td><code>AUTH_CLAIM / AUTH_PROOF</code></td><td>Proxy &harr; AS</td><td>2-message authentication: <code>ClaimingCredential</code> &rarr; signed JWT <code>AuthenticationProofCredential</code>.</td></tr>
+    <tr><td class="num"><code>1</code></td><td><code>CLIENT_HELLO</code></td><td>Proxy &rarr; SS</td><td>Presents JWT APC, proposed suites, ephemeral ECDH pubkey, nonce, Proxy cert &amp; ECDSA sig.</td></tr>
+    <tr><td class="num"><code>2</code></td><td><code>SERVER_HELLO</code></td><td>SS &rarr; Proxy</td><td>Selected suite (or policy rejection), server ECDH pubkey, <code>nonceBinding</code>, <code>transcriptHash</code>, SS sig.</td></tr>
+    <tr><td class="num"><code>3</code></td><td><code>CLIENT_FINISHED</code></td><td>Proxy &rarr; SS</td><td>AEAD-encrypted key confirmation (<code>p2sKey</code>, <code>seq=1</code>) + media name &amp; optional HTTP <code>Range</code>.</td></tr>
+    <tr><td class="num"><code>4</code></td><td><code>MEDIA_BLOCK</code></td><td>SS &rarr; Proxy</td><td>AEAD-encrypted 4096&nbsp;B media chunk (or HTTP header block) with <code>epoch</code>, <code>seqNum</code>, full AAD.</td></tr>
+    <tr><td class="num"><code>6</code></td><td><code>REKEY</code></td><td>SS &rarr; Proxy</td><td>Mid-stream epoch advancement every 256 blocks carrying AEAD-encrypted 32&nbsp;B <code>rekeyNonce</code>.</td></tr>
+    <tr><td class="num"><code>5</code></td><td><code>END_BLOCK</code></td><td>SS &rarr; Proxy</td><td>Authenticated end-of-stream marker binding <code>seqF</code>, <code>originalFileSize</code>, <code>"END"</code>, and nonce.</td></tr>
+    <tr><td class="num"><code>255</code></td><td><code>ERROR (ErrorAlert)</code></td><td>Any &rarr; Peer</td><td>Explicit protocol/security/policy error diagnostic prior to socket termination.</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Authentication Service &amp; Secure Management API (MS1)</h2>
+
+<h3>3.1 Persistent User Registry (<code>auth.UserRegistry</code>)</h3>
+<p>
+The Authentication Server persists user records in <code>data/users.json</code> using atomic write-and-rename (<code>users.json.tmp</code> &rarr; <code>REPLACE_EXISTING</code>) under synchronized access. Each <code>UserRecord</code> satisfies every mandatory WA2 Section&nbsp;2.1.1 field, as detailed in Table&nbsp;2. Unlike general-purpose hashes (SHA-2/SHA-3), <strong>Argon2id (v1.3)</strong> is memory-hard (64&nbsp;MiB RAM per evaluation across 2 lanes and 3 iterations) and combines data-dependent and data-independent memory access, resisting both side-channel leaks and massively parallel GPU/ASIC offline brute-force cracking if the database leaks. Password verification uses constant-time comparison via <code>MessageDigest.isEqual()</code>.
+</p>
+
+<div class="caption">Table 2: Persistent UserRecord schema stored in data/users.json (WA2 Section 2.1.1 compliance).</div>
+<table>
+  <thead>
+    <tr>
+      <th style="width:24%;">JSON Field(s)</th>
+      <th style="width:17%;">Type / Encoding</th>
+      <th style="width:27%;">Example Value</th>
+      <th style="width:32%;">Security Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>primaryId</code></td><td><code>String</code> (email)</td><td><code>"alice@fct.unl.pt"</code></td><td>Unique primary user identifier &amp; lookup key.</td></tr>
+    <tr><td><code>secondaryIds</code></td><td><code>List&lt;String&gt;</code></td><td><code>["alice", "ali"]</code></td><td>Registered aliases verified in ClaimingCredential.</td></tr>
+    <tr><td><code>attributes</code></td><td><code>Map&lt;String,String&gt;</code></td><td><code>{"role":"viewer","tier":"hd"}</code></td><td>Authorization attributes embedded into JWT APC.</td></tr>
+    <tr><td><code>accountStatus</code></td><td><code>Enum</code></td><td><code>ACTIVE</code> / <code>BLOCKED</code></td><td>Account state enforced before credential checks.</td></tr>
+    <tr><td><code>failedAttempts</code>, <code>failedThreshold</code></td><td><code>int</code>, <code>int</code></td><td><code>0</code>, <code>3</code></td><td>Failed login counter &amp; lockout threshold (default 3).</td></tr>
+    <tr><td><code>passwordHash</code>, <code>passwordSalt</code></td><td><code>Base64 (32B, 16B)</code></td><td>32 B digest, 16 B salt</td><td>Argon2id verifier &amp; CSPRNG per-user salt.</td></tr>
+    <tr><td><code>argon2Iterations</code>, <code>argon2MemoryKB</code>, <code>argon2Parallelism</code></td><td><code>int</code>, <code>int</code>, <code>int</code></td><td><code>3</code>, <code>65536</code>, <code>2</code></td><td>Persisted Argon2id v1.3 work-factor parameters.</td></tr>
+    <tr><td><code>ecdsaPublicKey</code></td><td><code>Base64 X.509 SPKI</code></td><td><code>secp256r1</code> public key</td><td>Verifies user ECDSA signature in ClaimingCredential.</td></tr>
+    <tr><td><code>certChainPath</code></td><td><code>String</code> (path)</td><td><code>pki/users/alice_fct.unl.pt-chain.pem</code></td><td>Filesystem pointer to user's X.509v3 chain.</td></tr>
+  </tbody>
+</table>
+
+<h3>3.2 Secure Management API (<code>TYPE_10_MGMT_REQ</code> / <code>TYPE_11_MGMT_RESP</code>)</h3>
+<p>
+Administrative operations (<code>REGISTER</code>, <code>MODIFY</code>, <code>DELETE</code>, <code>GET</code>) are exposed via <code>AuthServer</code> and invoked by <code>auth.MgmtClient</code>. During <code>registerNewUser()</code>, the client generates the user's <code>secp256r1</code> ECDSA keypair locally (persisting the private key under <code>pki/users/&lt;safeId&gt;.key</code>) and sends only <code>ecdsaPublicKey</code> to the AS, so the server never possesses user private keys. Each request envelope carries <code>{op, nonce (24B), timestamp, encryptedBody, callerCertChain, signature}</code> where <code>encryptedBody</code> is <strong>ECIES-encrypted</strong> (Bouncy Castle <code>ECIES</code> over <code>secp256r1</code>) under the AS's public key so passwords are protected in transit. <code>AuthServer.handleMgmtRequest()</code> verifies: (1) the caller's X.509v3 chain against <code>trustedRoot</code> and restricts CN to <code>3S-Admin*</code> or <code>3S-Proxy*</code>; (2) the ECDSA signature over canonical JSON; (3) timestamp freshness (<code>|now - timestamp| &le; 60 s</code>) and nonce uniqueness in <code>seenNonces</code> (120&nbsp;s TTL); and (4) decrypts the body and returns an AS-signed <code>TYPE_11_MGMT_RESP</code> echoing the request <code>nonce</code>. On <code>REGISTER</code>, the AS automatically mints the user's X.509v3 chain via <code>PkiSetup.issueUserCertChain()</code>; on <code>MODIFY</code>, setting <code>accountStatus=ACTIVE</code> resets <code>failedAttempts=0</code> to unblock locked accounts.
+</p>
+
+<h2>4. Secure Two-Message Authentication Protocol (MS2 &amp; MS3)</h2>
+
+<h3>4.1 Reference Model &amp; Departures from Kerberos v5</h3>
+<p>
+Our authentication protocol uses the <strong>Kerberos v5</strong> ticket-issuing model (WA2 Section&nbsp;2.1.2.4) as design inspiration: the <code>AuthServer</code> acts as the Kerberos Authentication Service issuing an audience-scoped credential (ticket), which the <code>Proxy</code> later presents to the <code>StreamServer</code>. To satisfy all WA2 requirements, our design deliberately departs from classical Kerberos v5 in four ways:
+</p>
+<ol>
+  <li><strong>Asymmetric PKI instead of Symmetric Long-Term Keys:</strong> All inter-entity trust relies on pre-provisioned X.509v3 certificate chains, <code>SHA256withECDSA</code> signatures, and <code>ECIES</code> encryption, eliminating shared symmetric keys between AS and Stream Server.</li>
+  <li><strong>Strict Two-Message Exchange:</strong> Classical Kerberos splits AS and TGS exchanges into four messages; <code>3S+</code> collapses user+proxy authentication and ticket issuance into a single request-response pair (<code>TYPE_20_AUTH_CLAIM</code> &rarr; <code>TYPE_21_AUTH_PROOF</code>).</li>
+  <li><strong>Self-Contained JWT Ticket (<code>3S-APC+JWT</code>):</strong> Instead of an opaque server-key-encrypted ticket, the AS issues an <code>ES256</code>-signed JWT carrying the AS X.509v3 chain, allowing any authorized Stream Server to verify authenticity offline against <code>trustedRoot</code>.</li>
+  <li><strong>Integrated Multi-Factor &amp; Proxy Binding:</strong> The user's password verifier (Argon2id via ECIES) and user ECDSA private key signature are verified jointly alongside the Proxy's X.509v3 identity, and the resulting ticket binds <code>proxyPubKey</code> (holder-of-key) to prevent stolen-ticket reuse.</li>
+</ol>
+
+<h3>4.2 Message 1 &ndash; Claiming Credential (<code>TYPE_20_AUTH_CLAIM</code>)</h3>
+<p>
+Constructed by <code>AuthCredentials.ClaimingCredential.createAndSign()</code> in <code>ProxyAuthenticator</code>, Message&nbsp;1 contains all mandatory WA2 Section&nbsp;2.1.2.1 fields: <code>primaryId</code>, <code>secondaryIds</code>, <code>attributes</code>, a 32-byte random <code>challengeNonce</code>, <code>encryptedPasswordProof</code> (ECIES encryption under AS's public key of canonical JSON <code>{primaryId, password, challengeNonce, timestamp}</code>), <code>validityStart</code> and <code>validityEnd</code> (strictly bounded to <code>30&ndash;150 s</code>), <code>proxyId</code>, <code>targetAudience</code> (<code>"3S-StreamServer"</code>), and <code>userPublicKey</code>. Crucially, per Section&nbsp;2.1.2.1, the user's ECDSA signature (<code>userSignature</code>) covers the canonical JSON of <strong>all Claiming Credential fields except <code>userPublicKey</code> itself</strong> (and outer signatures). The Proxy then appends <code>proxyCertChain</code> and signs the complete credential with <code>proxySignature</code>.
+</p>
+
+<h3>4.3 Message 2 &ndash; Authentication-Proof Credential (<code>TYPE_21_AUTH_PROOF</code>) &amp; Validation</h3>
+<p>
+Upon receiving <code>TYPE_20</code>, <code>AuthServer.handleAuthClaim()</code> enforces: (1) Proxy X.509v3 chain (<code>CN=3S-Proxy*</code>) and <code>proxySignature</code>; (2) <code>challengeNonce.length &ge; 16</code> and uniqueness in <code>seenNonces</code> (<code>AUTH:&lt;nonce&gt;</code>, 300&nbsp;s TTL); (3) validity span <code>30 &le; (validityEnd - validityStart) &le; 150 s</code> and start skew <code>|now - validityStart| &le; 30 s</code>; (4) active user lookup (rejecting <code>BLOCKED</code> accounts immediately); (5) exact subset/value match of <code>secondaryIds</code> and <code>attributes</code>; (6) byte equality of <code>userPublicKey</code> against the registered key (and user cert chain if present) plus <code>userSignature</code> verification; and (7) ECIES decryption of <code>passwordProof</code> (verifying inner <code>primaryId</code> and <code>challengeNonce</code> binding) and Argon2id verification. Any failure in steps (5)&ndash;(7) increments <code>failedAttempts</code>; reaching <code>failedThreshold</code> transitions the account to <code>BLOCKED</code> and persists it before returning an AS-signed error bound to <code>challengeNonce</code>.
+</p>
+<p>
+On success, AS resets <code>failedAttempts</code> and returns an <code>AuthenticationProofCredential</code> containing <code>asCertChain</code> and an <code>ES256</code> JWT (<code>typ="3S-APC+JWT"</code>, <code>iss="3S-AuthServer"</code>, <code>jti</code> UUID, <code>sub</code>, <code>proxyId</code>, <code>proxyPubKey</code>, <code>aud="3S-StreamServer"</code>, <code>iat</code>, <code>nbf</code>, <code>exp</code>, <code>attributes</code>, and <code>nonceBinding</code>):
+</p>
+<div class="formula">
+  nonceBinding = Base64( SHA-256( "3S-APC-BIND" &#8741; challengeNonce &#8741; primaryId &#8741; proxyId ) )
+</div>
+<p>
+<code>ProxyAuthenticator</code> verifies the AS chain, <code>ES256</code> signature, issuer, audience, clock window (<code>now + 5 &ge; nbf</code>, <code>now &le; exp</code>, span <code>30&ndash;150 s</code>), and exact <code>nonceBinding</code> against its generated <code>challengeNonce</code>. Valid tickets are cached and automatically refreshed 5&nbsp;seconds prior to expiry.
+</p>
+
+<div class="code-box">
+  <div class="box-title">Credential Wire Formats (WA2 Section 2.1.2.3 &ndash; Canonical JSON &amp; ES256 JWT):</div>
+  <div class="schema-line"><strong>ClaimingCredential:</strong> {primaryId, secondaryIds[], attributes{}, challengeNonce, encryptedPasswordProof, validityStart, validityEnd, proxyId, targetAudience, userPublicKey, userSignature, proxyCertChain[], proxySignature}</div>
+  <div class="schema-line"><strong>JWT APC Header:</strong> {"alg":"ES256", "typ":"3S-APC+JWT", "kid":"3S-AuthServer"}</div>
+  <div class="schema-line"><strong>JWT APC Claims:</strong> {"jti", "iss", "sub", "proxyId", "proxyPubKey", "aud", "iat", "nbf", "exp", "nonceBinding", "attributes"}</div>
+</div>
+
+<h2>5. Secure Streaming Protocol &amp; Key Management (MS4, MS5, MS7, MS8)</h2>
+<p>
+Figure&nbsp;2 illustrates the complete end-to-end <code>3S+</code> message flow across authentication, key establishment, AEAD streaming, and mid-stream epoch ratcheting.
+</p>
+
+<div class="figure-wrap">
+  <svg viewBox="0 0 760 296" width="730" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <defs>
+      <marker id="sArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1b3a66"/>
+      </marker>
+    </defs>
+
+    <!-- Lifelines -->
+    <rect x="35" y="6" width="130" height="24" rx="3" fill="#fff9ef" stroke="#996315" stroke-width="1.1"/>
+    <text x="100" y="21" text-anchor="middle" font-size="9.2" font-weight="bold" fill="#5e3905">Secure Proxy</text>
+    <line x1="100" y1="30" x2="100" y2="288" stroke="#888" stroke-width="1" stroke-dasharray="3,3"/>
+
+    <rect x="315" y="6" width="130" height="24" rx="3" fill="#f3f8f3" stroke="#2c6b3f" stroke-width="1.1"/>
+    <text x="380" y="21" text-anchor="middle" font-size="9.2" font-weight="bold" fill="#144523">Auth Server (AS)</text>
+    <line x1="380" y1="30" x2="380" y2="288" stroke="#888" stroke-width="1" stroke-dasharray="3,3"/>
+
+    <rect x="595" y="6" width="130" height="24" rx="3" fill="#f4f3fa" stroke="#453b82" stroke-width="1.1"/>
+    <text x="660" y="21" text-anchor="middle" font-size="9.2" font-weight="bold" fill="#272059">Stream Server (SS)</text>
+    <line x1="660" y1="30" x2="660" y2="288" stroke="#888" stroke-width="1" stroke-dasharray="3,3"/>
+
+    <!-- Phase 1 -->
+    <rect x="8" y="36" width="420" height="54" rx="2" fill="#f4f8ff" fill-opacity="0.55" stroke="#c3d4ec" stroke-width="0.8"/>
+    <text x="14" y="47" font-size="7.6" font-weight="bold" fill="#1e4d8c">PHASE 1: 2-Message Auth (MS2/MS3)</text>
+    <line x1="100" y1="64" x2="377" y2="64" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="238" y="60" text-anchor="middle" font-size="7.6" fill="#111">T20 ClaimingCredential (ECIES pw, nonce, 30-150s, UserSig, ProxySig+Chain)</text>
+    <line x1="380" y1="83" x2="103" y2="83" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="238" y="79" text-anchor="middle" font-size="7.6" fill="#111">T21 AuthenticationProofCredential (ES256 JWT + nonceBinding + AS Chain)</text>
+
+    <!-- Phase 2 -->
+    <rect x="8" y="96" width="744" height="94" rx="2" fill="#f9f7ff" fill-opacity="0.55" stroke="#d0cae8" stroke-width="0.8"/>
+    <text x="14" y="107" font-size="7.6" font-weight="bold" fill="#3a2f75">PHASE 2: 3-Step Authenticated ECDH Handshake (MS4/MS7)</text>
+    <line x1="100" y1="124" x2="657" y2="124" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="380" y="120" text-anchor="middle" font-size="7.6" fill="#111">T1 ClientHello (sid, JWT APC, proposedSuites, pk_P_ECDH, proxyNonce, ProxyChain+Sig)</text>
+
+    <line x1="660" y1="143" x2="103" y2="143" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="380" y="139" text-anchor="middle" font-size="7.6" fill="#111">T2 ServerHello (selectedSuite, pk_S_ECDH, serverNonce, nonceBinding, transcriptHash, SSChain+Sig)</text>
+
+    <rect x="55" y="150" width="650" height="15" rx="2" fill="#eee" stroke="#bbb" stroke-width="0.6"/>
+    <text x="380" y="160" text-anchor="middle" font-size="7.4" font-weight="bold" fill="#222">Both peers: Z = ECDH(sk, pk') &#8594; HKDF(salt=H(sid&#8741;nP&#8741;nS), Z) &#8594; {s2pKey, s2pIv, p2sKey, p2sIv, rekeySecret} ; zeroize Z, sk</text>
+
+    <line x1="100" y1="181" x2="657" y2="181" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="380" y="177" text-anchor="middle" font-size="7.6" fill="#111">T3 ClientFinished (AEAD_{p2sKey, seq=1}: verifyTag(serverNonce, transcriptHash) + mediaName + Range)</text>
+
+    <!-- Phase 3 -->
+    <rect x="8" y="196" width="744" height="86" rx="2" fill="#f5faf6" fill-opacity="0.55" stroke="#c0dec6" stroke-width="0.8"/>
+    <text x="14" y="207" font-size="7.6" font-weight="bold" fill="#175229">PHASE 3: AEAD Media Streaming, Mid-Stream Ratcheting &amp; Anti-Truncation (MS5/MS8)</text>
+    <line x1="660" y1="226" x2="103" y2="226" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="380" y="222" text-anchor="middle" font-size="7.6" fill="#111">T4 MediaBlock [seq=1..N] (HTTP Headers + 4096 B MP4 chunks, AEAD with IV_seq = BaseIV &#8853; seq, AAD = sid&#8741;epoch&#8741;seq&#8741;type)</text>
+
+    <line x1="660" y1="248" x2="103" y2="248" stroke="#8a4b08" stroke-width="1.1" stroke-dasharray="4,2" marker-end="url(#sArr)"/>
+    <text x="380" y="244" text-anchor="middle" font-size="7.6" fill="#703b04">T6 REKEY [every 256 blocks] (AEAD rekeyNonce &#8594; HKDF ratchet epoch+1: new s2pKey, s2pIv, rekeySecret)</text>
+
+    <line x1="660" y1="270" x2="103" y2="270" stroke="#1b3a66" stroke-width="1.1" marker-end="url(#sArr)"/>
+    <text x="380" y="266" text-anchor="middle" font-size="7.6" fill="#111">T5 END_BLOCK (AEAD: seqF, originalFileSize, "END", 16 B randomNonce) &#8594; Proxy prints Section 4 Metrics</text>
+  </svg>
+  <div class="caption">Figure 2: End-to-end 3S+ protocol sequence diagram across authentication, handshake, and AEAD streaming.</div>
+</div>
+
+<h3>5.1 TLS 1.3-Inspired Ciphersuite Negotiation (<code>crypto.CipherSuite</code>)</h3>
+<p>
+Table&nbsp;3 lists the three TLS&nbsp;1.3-inspired ciphersuites implemented in <code>CipherSuite</code> (MS7). During <code>Type 1 ClientHello</code>, the Proxy submits an ordered list of supported suites; <code>CipherSuite.negotiate()</code> selects the highest-priority suite in the Stream Server's configured policy (<code>policySuites</code>) that is present in the Proxy's proposal. If no suite satisfies server policy, the server returns a signed <code>Type 2 ServerHello</code> with <code>accepted=false</code> and terminates the session, preventing any client-forced downgrade to unapproved suites.
+</p>
+
+<div class="caption">Table 3: Supported TLS 1.3-inspired ciphersuites in 3S+ (crypto.CipherSuite).</div>
+<table>
+  <thead>
+    <tr>
+      <th style="width:28%;">Ciphersuite (Wire Name)</th>
+      <th style="width:8%;">Code</th>
+      <th style="width:11%;">Status</th>
+      <th style="width:20%;">AEAD &amp; Key/IV</th>
+      <th style="width:23%;">Hash / HKDF / Signature</th>
+      <th style="width:10%;">Policy Rank</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>TLS_AES_128_GCM_SHA256</code></td><td><code>0x1301</code></td><td>Mandatory</td><td><code>AES/GCM/NoPadding</code> (128b, 12B IV)</td><td>SHA-256 / HmacSHA256 / SHA256withECDSA</td><td class="num">3</td></tr>
+    <tr><td><code>TLS_AES_256_GCM_SHA384</code></td><td><code>0x1302</code></td><td>Recommended</td><td><code>AES/GCM/NoPadding</code> (256b, 12B IV)</td><td>SHA-384 / HmacSHA384 / SHA384withECDSA</td><td class="num">1 (Highest)</td></tr>
+    <tr><td><code>TLS_CHACHA20_POLY1305_SHA256</code></td><td><code>0x1303</code></td><td>Recommended</td><td><code>ChaCha20-Poly1305</code> (256b, 12B IV)</td><td>SHA-256 / HmacSHA256 / SHA256withECDSA</td><td class="num">2</td></tr>
+  </tbody>
+</table>
+
+<h3>5.2 Authenticated Ephemeral ECDH Handshake &amp; HKDF Key Schedule</h3>
+<p>
+In <code>Type 1 ClientHello</code>, the Proxy transmits a 16-byte <code>sessionId</code>, its JWT <code>AuthenticationProofCredential</code>, <code>proposedCiphersuites</code>, an ephemeral <code>secp256r1</code> public key <code>pk_P</code>, a 32-byte <code>proxyNonce</code>, <code>proxyCertChain</code>, and an ECDSA signature over the canonical payload. <code>StreamServer</code> validates: (i) Proxy chain (<code>CN=3S-Proxy*</code>) and ECDSA signature; (ii) <code>proxyNonce</code> freshness in <code>seenProxyNonces</code> (300&nbsp;s TTL); (iii) the JWT ticket against <code>trustedRoot</code>, audience <code>3S-StreamServer</code>, and 30&ndash;150&nbsp;s validity; and (iv) <strong>holder-of-key binding</strong> (<code>proxyLeaf.getPublicKey() == claims.proxyPubKey</code>), ensuring a stolen JWT cannot be replayed by another proxy.
+</p>
+<p>
+<code>StreamServer</code> then generates an ephemeral <code>secp256r1</code> keypair <code>(sk_S, pk_S)</code> and 32-byte <code>serverNonce</code>, computes <code>transcriptHash = H_suite(rawClientHello)</code> and <code>nonceBinding = SHA-256("3S+-HELLO-BIND" || proxyNonce || serverNonce)</code>, and signs <code>Type 2 ServerHello</code> using the negotiated signature algorithm. The Proxy verifies the server chain (<code>CN=3S-StreamServer*</code>), confirms the selected suite was in its original proposal, checks <code>nonceBinding</code> and <code>transcriptHash</code> (anti-downgrade), and verifies the server's ECDSA signature.
+</p>
+<p>
+Both peers compute the ephemeral ECDH shared secret <code>Z = ECDH(sk, pk')</code> and derive directional keys and base IVs via <strong>RFC&nbsp;5869 HKDF</strong> parameterized by the negotiated ciphersuite's hash/HMAC algorithm (<code>CryptoEngine.deriveSessionKeyMaterial()</code>), immediately zeroizing <code>Z</code>, <code>PRK</code>, and ephemeral private key references:
+</p>
+<div class="formula">
+  salt = H<sub>suite</sub>(sessionId &#8741; proxyNonce &#8741; serverNonce), &nbsp;&nbsp; PRK = HKDF-Extract<sub>HMAC</sub>(salt, Z)<br>
+  s2pKey, s2pIv, p2sKey, p2sIv, rekeySecret = HKDF-Expand<sub>HMAC</sub>(PRK, label<sub>k</sub> &#8741; transcriptHash, len<sub>k</sub>)
+</div>
+<p>
+Finally, the Proxy sends <code>Type 3 ClientFinished</code> encrypted with AEAD under <code>(p2sKey, p2sBaseIv)</code> at <code>seq=1</code>, embedding <code>verifyTag = H_suite("3S+-CLIENT-FINISHED" || serverNonce || transcriptHash)</code> and the requested <code>mediaName</code> (plus any HTTP <code>Range</code> header). The Stream Server verifies <code>verifyTag</code> in constant time and enforces canonical path confinement (<code>file.startsWith(mediaRoot)</code>) against directory traversal before transmitting any media block, confirming mutual key possession and hiding the requested filename from eavesdroppers.
+</p>
+
+<h3>5.3 AEAD Streaming, Application-Level Anti-Replay &amp; Mid-Stream Ratcheting (MS8)</h3>
+<p>
+Media blocks (<code>Type 4</code>) are protected with AEAD (<code>AES-128/256-GCM</code> or <code>ChaCha20-Poly1305</code>). Both constructions combine a stream-cipher keystream (AES-CTR / ChaCha20) for semantic confidentiality with a universal-hash 128-bit MAC tag (GHASH / Poly1305) over ciphertext and Additional Authenticated Data (AAD), failing atomically on any single-bit modification without revealing plaintext. To prevent nonce reuse across blocks while avoiding per-block IV wire overhead, <code>CryptoEngine.derivePerMessageIV()</code> constructs TLS&nbsp;1.3-style implicit nonces by XORing the 64-bit monotonic sequence number into the last 8&nbsp;bytes of the 12-byte base IV:
+</p>
+<div class="formula">
+  IV<sub>seq</sub>[i] = BaseIV[i] &oplus; BigEndian64(seqNum)[i &minus; 4] &nbsp;(4 &le; i &lt; 12), &nbsp;&nbsp; AAD = sessionId &#8741; epoch &#8741; seqNum &#8741; msgType &#8741; 0
+</div>
+<p>
+Because AEAD alone does not prevent an attacker from replaying or reordering previously valid blocks, the Proxy enforces strict monotonic ordering (<code>mb.seqNum() == expectedSeq</code> and <code>mb.epoch() == keys.getEpoch()</code>) prior to decryption. Furthermore, as an <strong>MS8 highlight</strong>, every <code>REKEY_INTERVAL_BLOCKS = 256</code> blocks (1&nbsp;MiB), <code>StreamServer</code> emits an AEAD-protected <code>Type 6 REKEY</code> message carrying a fresh 32-byte <code>rekeyNonce</code>. Both endpoints ratchet via <code>CryptoEngine.ratchetEpoch()</code> (<code>PRK = HKDF-Extract(rekeyNonce, rekeySecret)</code>) to advance to <code>epoch + 1</code> with fresh <code>(s2pKey, s2pBaseIv, rekeySecret)</code>, discarding old epoch keys. Stream completion is authenticated by <code>Type 5 END_BLOCK</code> binding <code>seqF</code>, <code>originalFileSize</code>, <code>"END"</code>, and a 16-byte nonce, detecting any TCP truncation attack.
+</p>
+
+<h2>6. Threat Model &amp; Security Analysis</h2>
+<p>
+We evaluate <code>3S+</code> under an active Dolev&ndash;Yao network adversary controlling the links between the Proxy, Authentication Server, and Stream Server. The adversary can eavesdrop on, modify, inject, forge, replay, reorder, delay, or drop any protocol message. In accordance with WA2 Section&nbsp;3, endpoint hosts (OS, JVM memory, local key files), underlying standard cryptographic primitives (<code>AES</code>, <code>ChaCha20-Poly1305</code>, <code>ECDH/ECDSA secp256r1</code>, <code>ECIES</code>, <code>Argon2id</code>, <code>SHA-256/384</code>), and initial PKI root provisioning are assumed trusted and outside the scope of cryptographic defeat.
+</p>
+
+<div class="caption">Table 4: Mapping of identified threats (WA2 Section 3 &amp; Section 1.2) to 3S+ mitigation mechanisms.</div>
+<table>
+  <thead>
+    <tr>
+      <th style="width:23%;">Threat / Attack Vector</th>
+      <th style="width:77%;">3S+ Mitigation Mechanism &amp; Verification</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Password guessing &amp; offline DB leak</strong></td><td>Salted <strong>Argon2id</strong> (16&nbsp;B random salt, 64&nbsp;MiB memory, <code>t=3</code>, <code>p=2</code>) defeats GPU/ASIC cracking; online brute-force is blocked by per-user <code>failedThreshold</code> lockout (<code>BLOCKED</code> status).</td></tr>
+    <tr><td><strong>Auth replay &amp; credential reuse</strong></td><td>32&nbsp;B <code>challengeNonce</code> tracked in <code>AuthServer.seenNonces</code> (300&nbsp;s TTL); JWT <code>nonceBinding</code> ties response to claim; StreamServer enforces <code>seenProxyNonces</code> and holder-of-key <code>proxyPubKey</code>.</td></tr>
+    <tr><td><strong>Forgery / modification of credentials</strong></td><td><code>ClaimingCredential</code> protected by User ECDSA (excluding <code>userPublicKey</code>) + Proxy ECDSA; JWT APC signed with AS <code>ES256</code>; <code>MGMT</code> requests ECIES-encrypted and ECDSA-signed over canonical JSON.</td></tr>
+    <tr><td><strong>Use of expired credentials</strong></td><td>AS enforces 30&ndash;150&nbsp;s validity span and &plusmn;30&nbsp;s clock skew; both Proxy and StreamServer verify <code>nbf</code>, <code>exp</code>, and 30&ndash;150&nbsp;s span on every JWT presentation; X.509v3 <code>checkValidity()</code> enforced on all chains.</td></tr>
+    <tr><td><strong>MitM against Auth Protocol (Proxy&ndash;AS)</strong></td><td>Mutual X.509v3 chain verification to <code>3S-Root-CA</code>; password proof ECIES-encrypted under AS public key; User + Proxy ECDSA signatures; AS-signed success/error responses bound to <code>challengeNonce</code>.</td></tr>
+    <tr><td><strong>MitM &amp; downgrade on Key Agreement (Proxy&ndash;SS)</strong></td><td>Ephemeral ECDH keys authenticated by Proxy/Server X.509v3 ECDSA signatures; <code>transcriptHash = H(rawClientHello)</code> signed in <code>ServerHello</code>, bound into HKDF info, and confirmed in AEAD <code>Type 3</code>.</td></tr>
+    <tr><td><strong>Media eavesdropping, tampering, replay, reorder, truncation</strong></td><td>AEAD encryption with 128-bit tags; implicit nonces <code>BaseIV &oplus; seqNum</code>; AAD binding <code>sessionId||epoch||seqNum||type</code>; strict monotonic <code>expectedSeq</code> check; authenticated <code>Type 5 END_BLOCK</code>.</td></tr>
+    <tr><td><strong>Session key compromise (Forward &amp; Backward Secrecy)</strong></td><td>Fresh ephemeral <code>secp256r1</code> ECDH per session with immediate private-key/shared-secret erasure provides Perfect Forward Secrecy; mid-stream <code>Type 6 REKEY</code> ratcheting isolates keys across 256-block epochs.</td></tr>
+    <tr><td><strong>DoS &amp; protocol message-order attacks</strong></td><td><code>MAX_PAYLOAD_SIZE = 4 MiB</code> bounds memory allocation; sliding-window per-IP rate limiting (120&nbsp;req/min AS, 240&nbsp;req/min SS) + 15&nbsp;s socket timeouts; canonical <code>mediaRoot</code> path confinement; strict state-machine message type &amp; <code>seqNum</code> enforcement.</td></tr>
+    <tr><td><strong>Endpoint intrusion / primitive cryptanalysis</strong></td><td><em>Explicitly Out of Scope</em> per WA2 Section&nbsp;3 (trusted host execution environments and standard cryptographic assumptions).</td></tr>
+  </tbody>
+</table>
+
+<p>
+Across these mechanisms, <code>3S+</code> satisfies all six WA2 Section&nbsp;1.2 security properties: <strong>Peer-Authentication</strong> (3-tier X.509v3 + ECDSA + JWT holder-of-key), <strong>Message Authenticity &amp; Integrity</strong> (ECDSA signatures + AEAD 128-bit tags), <strong>Replay Protection</strong> (nonce caches + monotonic <code>seqNum</code>), <strong>DoS Mitigation</strong> (4&nbsp;MiB framing cap, IP rate buckets, 15&nbsp;s timeouts), <strong>Message-Flow Order Protection</strong> (strict protocol state machine + <code>transcriptHash</code> + sequential block counter), and <strong>Forward &amp; Backward Secrecy</strong> (ephemeral ECDH + HKDF <code>Type 6</code> epoch ratcheting).
+</p>
+
+<h2>7. Experimental Evaluation, Verification &amp; Limitations</h2>
+
+<h3>7.1 Testbench &amp; Automated Validation Suite (<code>tests.ProtocolTest</code>)</h3>
+<p>
+We evaluated the system on Windows&nbsp;11 (<code>Windows NT 10.0.26300.0</code>), Oracle JDK&nbsp;<code>25.0.4.1 LTS</code>, and Bouncy Castle <code>1.86</code> using our self-contained testbench (<code>java -cp "bin;lib/*" -ea tests.ProtocolTest</code>). The testbench bootstraps a fresh PKI, starts live <code>AuthServer</code> and <code>StreamServer</code> sockets on loopback TCP, and executes six verification stages (Table&nbsp;5). Interactive browser streaming (<code>http://localhost:8080/</code>) and live network attack injection (<code>ProtocolTest attack</code>) are also supported.
+</p>
+
+<div class="caption">Table 5: Automated functional and adversarial security validation results (tests.ProtocolTest -ea).</div>
+<table>
+  <thead>
+    <tr>
+      <th style="width:16%;">Test Stage</th>
+      <th style="width:74%;">Verified Functional &amp; Adversarial Scenarios</th>
+      <th style="width:10%;">Result</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>[1/6] PKI</strong></td><td>3-tier chain verification (<code>3S-StreamServer</code>); CN prefix mismatch rejection; untrusted rogue Root CA rejection.</td><td><span class="badge-pass">PASS</span></td></tr>
+    <tr><td><strong>[2/6] MGMT (MS1)</strong></td><td>ECIES+ECDSA <code>REGISTER</code>, <code>GET</code>, <code>MODIFY</code>, <code>DELETE</code>; forged ECDSA signature envelope rejection; post-delete <code>GET</code> failure.</td><td><span class="badge-pass">PASS</span></td></tr>
+    <tr><td><strong>[3/6] Auth (MS2/3)</strong></td><td>2-message JWT issuance (90&nbsp;s); rejection of 15&nbsp;s (&lt;30&nbsp;s) &amp; 300&nbsp;s (&gt;150&nbsp;s) windows; replay of same <code>challengeNonce</code>; attribute tampering; wrong user ECDSA key; 3-strike account lockout (<code>BLOCKED</code> rejected even with valid password); MGMT unblock &amp; re-auth.</td><td><span class="badge-pass">PASS</span></td></tr>
+    <tr><td><strong>[4/6] Handshake (MS4/7)</strong></td><td>Server policy rejection (<code>AES-256-GCM</code>-only server vs. <code>AES-128-GCM</code> proxy); forged JWT signature; expired JWT (<code>exp &lt; now</code>); <code>ClientHello</code> replay (reused <code>proxyNonce</code>); MitM ciphersuite downgrade stripping; MitM ephemeral ECDH public key substitution.</td><td><span class="badge-pass">PASS</span></td></tr>
+    <tr><td><strong>[5/6] Stream (MS5/6/8)</strong></td><td>Byte-exact E2E streaming of <code>sample.mp4</code> (239,495&nbsp;B) across all 3 suites; <code>bench_1_5mb.mp4</code> (384 blocks) triggering <code>Type 6 REKEY</code> (<code>epoch=1</code>); unit-level AEAD ciphertext bit-flip, sequence/AAD tampering, and post-ratchet epoch mismatch.</td><td><span class="badge-pass">PASS</span></td></tr>
+    <tr><td><strong>[6/6] Benchmark</strong></td><td>Full E2E authenticated handshake, streaming, epoch ratcheting, and metric collection across all 3 ciphersuites.</td><td><span class="badge-pass">PASS</span></td></tr>
+  </tbody>
+</table>
+
+<h3>7.2 Experimental Streaming Metrics &amp; Multi-Suite Performance</h3>
+<p>
+Table&nbsp;6 reports the exact experimental metrics recorded by <code>ProxySocketServer</code> during Stage&nbsp;<code>[5/6]</code> (<code>media/sample.mp4</code>) and Stage&nbsp;<code>[6/6]</code> (<code>media/bench_1_5mb.mp4</code>, 1.5&nbsp;MiB, 384 blocks of 4096&nbsp;B, crossing the 256-block <code>Type 6 REKEY</code> boundary).
+</p>
+
+<div class="caption">Table 6: End-to-end streaming metrics and multi-suite benchmark results (JDK 25.0.4.1 LTS, 4096 B blocks).</div>
+<table class="keep-together">
+  <thead>
+    <tr>
+      <th style="width:35%;">Media &amp; Negotiated Ciphersuite</th>
+      <th class="num" style="width:7%;">Blocks</th>
+      <th class="num" style="width:12%;">Plaintext (B)</th>
+      <th class="num" style="width:12%;">Wire (B)</th>
+      <th class="num" style="width:9%;">Overhead</th>
+      <th class="num" style="width:8%;">Time (s)</th>
+      <th class="num" style="width:11%;">Throughput</th>
+      <th class="num" style="width:6%;">Epoch</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>sample.mp4</code> &ndash; all 3 suites (E2E)</td><td class="num">59</td><td class="num">239,495</td><td class="num">241,914</td><td class="num">+1.01%</td><td class="num">&mdash;</td><td class="num">Byte-exact</td><td class="num">0</td></tr>
+    <tr><td style="white-space:nowrap;"><code>TLS_AES_128_GCM_SHA256</code> (<code>0x1301</code>)</td><td class="num">384</td><td class="num">1,572,864</td><td class="num">1,588,608</td><td class="num">+1.00%</td><td class="num">0.0378</td><td class="num">39.63 MB/s</td><td class="num">1</td></tr>
+    <tr><td style="white-space:nowrap;"><code>TLS_AES_256_GCM_SHA384</code> (<code>0x1302</code>)</td><td class="num">384</td><td class="num">1,572,864</td><td class="num">1,588,608</td><td class="num">+1.00%</td><td class="num">0.0253</td><td class="num">59.22 MB/s</td><td class="num">1</td></tr>
+    <tr><td style="white-space:nowrap;"><code>TLS_CHACHA20_POLY1305_SHA256</code> (<code>0x1303</code>)</td><td class="num">384</td><td class="num">1,572,864</td><td class="num">1,588,608</td><td class="num">+1.00%</td><td class="num">0.0177</td><td class="num">84.94 MB/s</td><td class="num">1</td></tr>
+  </tbody>
+</table>
+
+<p>
+<strong>Observations &amp; Overhead Analysis:</strong> Each <code>Type 4 MediaBlock</code> incurs exactly <strong>41 bytes</strong> of framing and authentication overhead (9&nbsp;B <code>ProtocolHeader</code> + 4&nbsp;B <code>epoch</code> + 8&nbsp;B <code>seqNum</code> + 4&nbsp;B <code>ctLen</code> + 16&nbsp;B AEAD tag), omitting the 12&nbsp;B nonce on the wire via implicit <code>BaseIV &oplus; seqNum</code> derivation. For 4096-byte chunks, this produces a minimal <strong>+1.00%</strong> wire overhead (improving on WA1's +1.10%), with 0-byte size discrepancy between Proxy-decrypted bytes and <code>X-3S-Original-File-Size</code> on full-file transfers. In browser playback, HTML5 <code>&lt;video&gt;</code> players issue HTTP <code>Range</code> requests (<code>206 Partial Content</code>) for <code>moov</code> atom probing and seeking, so total forwarded bytes reflect the requested ranges while remaining protected end-to-end inside <code>Type 3</code>/<code>Type 4</code>. Measured throughput progresses from <strong>39.63&nbsp;MB/s</strong> (40,581.56&nbsp;KB/s) on the first run to <strong>59.22&nbsp;MB/s</strong> (60,643.39&nbsp;KB/s) and <strong>84.94&nbsp;MB/s</strong> (86,975.23&nbsp;KB/s) as JVM HotSpot JIT warms up—exceeding typical HD/4K MPEG-4 streaming bitrates (1&ndash;5&nbsp;MB/s) by an order of magnitude even when including ephemeral ECDH and mid-stream key ratcheting.
+</p>
+
+<h3>7.3 Limitations &amp; Future Work</h3>
+<ul>
+  <li><strong>Certificate &amp; Token Revocation:</strong> Because JWTs are validated statelessly by <code>StreamServer</code> and X.509v3 chains lack CRL/OCSP checking, a compromised user or proxy certificate remains valid until expiry (mitigated for JWTs by the strict 30&ndash;150&nbsp;s lifetime). Adding a compact CRL or AS push-revocation list is straightforward future work.</li>
+  <li><strong>Symmetric vs. Asymmetric Ratcheting:</strong> <code>Type 6 REKEY</code> performs symmetric HKDF ratcheting from <code>rekeySecret</code>, providing forward secrecy against future key compromise; however, full post-compromise security against an adversary that dumps live session memory mid-stream would require periodic mid-stream ephemeral ECDH re-exchange.</li>
+  <li><strong>Registry Scalability &amp; Local Browser Loopback:</strong> <code>UserRegistry</code> uses a synchronized JSON file suitable for prototype evaluation rather than a concurrent database or HSM keystore, and the local Browser&ndash;Proxy HTTP leg runs unencrypted on loopback within the trusted client host boundary.</li>
+</ul>
+
+<h2>8. Milestones Compliance &amp; Conclusions</h2>
+<p>
+Table&nbsp;7 summarizes our compliance across all eight WA2 milestones (<code>MS1</code>&ndash;<code>MS8</code>).
+</p>
+
+<div class="caption">Table 7: Compliance summary against WA2 milestones MS1&ndash;MS8.</div>
+<table>
+  <thead>
+    <tr>
+      <th style="width:10%;">Milestone</th>
+      <th style="width:45%;">Requirement Summary</th>
+      <th style="width:35%;">Implemented Components</th>
+      <th style="width:10%;">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>MS1</strong></td><td>Auth Service &amp; Secure MGMT API (Register/Modify/Delete/Get)</td><td><code>AuthServer</code>, <code>UserRegistry</code>, <code>MgmtClient</code>, <code>PkiSetup</code></td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS2</strong></td><td>2-Message Auth Protocol (ECDSA + Argon2id 2FA &rarr; JWT/Error)</td><td><code>AuthCredentials</code>, <code>AuthServer.handleAuthClaim</code></td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS3</strong></td><td>Secure Proxy with Auth Protocol &amp; JWT caching</td><td><code>ProxyAuthenticator</code>, <code>ProxySocketServer</code></td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS4</strong></td><td>Stream Server JWT validation, policy negotiation, ECDH</td><td><code>StreamServer</code>, <code>CipherSuite</code>, <code>CryptoEngine</code></td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS5</strong></td><td>Integrated AEAD Streaming Protocol in Proxy &amp; StreamServer</td><td><code>HandshakePayloads</code> (T3/T4/T5), <code>CryptoEngine</code></td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS6</strong></td><td>End-to-end integration &amp; WA2 Section 4 metrics</td><td><code>ProxySocketServer.printMetrics</code>, <code>ProtocolTest</code></td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS7</strong></td><td>Negotiation of &ge;3 TLS 1.3-inspired ciphersuites</td><td><code>CipherSuite</code> (<code>0x1301</code>, <code>0x1302</code>, <code>0x1303</code>)</td><td><span class="badge-pass">DONE</span></td></tr>
+    <tr><td><strong>MS8</strong></td><td>Additional security highlights &amp; live attack verification</td><td><code>Type 6 REKEY</code> ratcheting, IP rate-limit, <code>ProtocolTest attack</code></td><td><span class="badge-pass">DONE</span></td></tr>
+  </tbody>
+</table>
+
+<p>
+<strong>Conclusion:</strong> This work successfully designed, implemented, and experimentally validated <strong>3S+ (Secure Streaming Solution &ndash; Part&nbsp;II)</strong>, transforming our WA1 streaming system into an authenticated, PKI-backed, cryptographically agile real-time media architecture. By combining a pre-provisioned 3-tier X.509v3 PKI, an Extended Kerberos v5 Authentication Service with Argon2id and ECIES/ECDSA multi-factor verification, short-lived holder-of-key JWT tickets, TLS&nbsp;1.3-inspired policy negotiation, authenticated ephemeral ECDH + RFC&nbsp;5869 HKDF key separation, and AEAD streaming with mid-stream <code>Type 6 REKEY</code> ratcheting, <code>3S+</code> defeats replay, forgery, downgrade, truncation, and MitM attacks while incurring just <strong>+1.00%</strong> wire overhead and sustaining up to <strong>84.94&nbsp;MB/s</strong> throughput.
+</p>
+
+</body>
+</html>

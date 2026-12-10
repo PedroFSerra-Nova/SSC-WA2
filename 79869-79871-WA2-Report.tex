@@ -1,0 +1,396 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.65cm,top=1.55cm,bottom=1.65cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{microtype}
+\setlength{\emergencystretch}{2em}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\titlespacing*{\section}{0pt}{1.2ex plus 0.3ex minus 0.2ex}{0.5ex plus 0.1ex}
+\titlespacing*{\subsection}{0pt}{0.9ex plus 0.2ex minus 0.1ex}{0.35ex plus 0.1ex}
+\setlist[itemize]{noitemsep, topsep=2pt, parsep=0pt, partopsep=0pt, leftmargin=1.3em}
+\setlist[enumerate]{noitemsep, topsep=2pt, parsep=0pt, partopsep=0pt, leftmargin=1.4em}
+
+\title{\vspace{-1.4cm}\large\textbf{3S+ -- Secure Streaming Solution (Part II):\\Design, Implementation, and Experimental Evaluation of an Authenticated Real-Time Media Streaming Architecture}}
+
+\author{
+    \textbf{Rodrigo Oliveira} (Student No.\ 79869) -- \texttt{@Rodrigo-Oliveira-NOVA}\\
+    \textbf{Pedro Serra} (Student No.\ 79871) -- \texttt{@PedroFSerra-Nova}\\[3pt]
+    \small Department of Computer Science, NOVA School of Science and Technology (FCT NOVA)\\
+    \small Computer Systems Security (CSS) -- 2026/2027, 1st Semester -- Mandatory Work Assignment \#2
+}
+
+\date{\vspace{-0.4cm}\footnotesize December 2026}
+
+\begin{document}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+
+\maketitle
+\vspace{-0.7cm}
+
+\begin{abstract}
+\noindent
+Secure real-time MPEG-4 media streaming over untrusted networks requires end-to-end confidentiality, frame-level integrity, multi-factor user and proxy authentication, and dynamic cryptographic agility without relying on static pre-shared configuration secrets. This report presents the design, implementation, and experimental evaluation of \textbf{3S+ (Secure Streaming Solution -- Part II, protocol v2.0)}, which extends our Work Assignment~\#1 streaming system by introducing a pre-provisioned 3-tier X.509v3 Public Key Infrastructure (\texttt{secp256r1}), a persistent \emph{Authentication Server} (\texttt{AuthServer}) inspired by an \emph{Extended Kerberos v5} ticket-issuing model, and a TLS~1.3-inspired authenticated streaming protocol. The \texttt{MGMT API} supports ECIES-encrypted and ECDSA-signed user lifecycle management backed by \textbf{Argon2id} password verifiers, while the strict two-message \texttt{AUTH API} issues short-lived (30--150~s) \texttt{ES256} JWT \emph{Authentication-Proof Credentials} bound to the user, proxy public key, audience, and challenge nonce. Between the \texttt{Secure Proxy} and \texttt{Stream Server}, a 3-step authenticated ephemeral ECDH handshake negotiates \texttt{TLS\_AES\_128\_GCM\_SHA256}, \texttt{TLS\_AES\_256\_GCM\_SHA384}, or \texttt{TLS\_CHACHA20\_POLY1305\_SHA256} with anti-downgrade transcript hashing and RFC~5869 HKDF directional key separation, followed by AEAD media delivery and mid-stream \texttt{Type 6 REKEY} epoch ratcheting every 256 blocks. Automated validation and live attack tests on JDK~25 confirm 100\% rejection of replay, forgery, expiry, lockout, downgrade, and ECDH MitM attacks, achieving byte-exact media recovery with \textbf{+1.00\%} wire overhead and throughput up to \textbf{84.94~MB/s}.
+\end{abstract}
+
+\noindent\textbf{Keywords:} User Authentication, Extended Kerberos v5, X.509v3 PKI, ECDSA, ECIES, Argon2id, JWT, Ephemeral ECDH, HKDF, AEAD, Key Ratcheting, MPEG-4 Streaming.
+
+\section{Introduction \& Design Rationale}
+In Work Assignment~\#1 (\texttt{3S} Part~I), we protected the communication channel between the \texttt{ProxySocketServer} and \texttt{StreamServer} using a custom binary protocol keyed by static pre-shared symmetric keys stored in external XML files (\texttt{proxycrypto.config} and \texttt{sservercrypto.config}). While effective against passive eavesdropping and basic stream tampering, that baseline lacked user-level authentication, cryptographic identity management, third-party authorization tickets, and policy-driven ciphersuite negotiation.
+
+\textbf{3S+ (Part~II, v2.0)} addresses these limitations across all eight project milestones (\texttt{MS1}--\texttt{MS8}) by introducing: (1) a pre-provisioned 3-tier X.509v3 PKI anchored at \texttt{3S-Root-CA}; (2) an \emph{Authentication Server} exposing a secure \texttt{MGMT API} and a strict two-message \texttt{AUTH API} following an Extended Kerberos v5 ticket model; (3) a \texttt{Secure Proxy} enforcing multi-factor authentication and ticket caching; and (4) an upgraded \texttt{Stream Server} that validates JWT tickets, negotiates TLS~1.3-inspired ciphersuites, executes an authenticated ephemeral ECDH + HKDF handshake, and streams AEAD-protected blocks with mid-stream epoch ratcheting.
+
+\paragraph{Transport vs.\ Application-Layer Security Justification (FAQ Compliance).}
+Following the WA2 guidelines, \texttt{3S+} operates directly over standard TCP sockets with explicit 9-byte application-layer framing (\texttt{ProtocolHeader} v2.0) rather than delegating security to TLS/HTTPS sockets. Wrapping interactions inside TLS would obscure protocol mechanics and does not satisfy application-level requirements such as ECIES password-proof encapsulation, two-signature \texttt{ClaimingCredential} verification, JWT holder-of-key binding, explicit transcript anti-downgrade, or mid-stream \texttt{Type 6} epoch ratcheting. Implementing all cryptographic guarantees explicitly at the application layer provides complete observability, formal control, and deterministic attack testing.
+
+\section{System Architecture \& Pre-Provisioned 3-Tier X.509v3 PKI}
+Figure~\ref{fig:arch} depicts the four-tier \texttt{3S+} architecture: the local \emph{Web Browser}, the \emph{Secure Proxy} (\texttt{proxy.ProxySocketServer}, \texttt{proxy.ProxyAuthenticator}), the \emph{Authentication Server} (\texttt{auth.AuthServer}, \texttt{auth.UserRegistry}, \texttt{auth.MgmtClient}), and the \emph{Secure Stream Server} (\texttt{server.StreamServer}). All entities share the \texttt{pki}, \texttt{crypto}, \texttt{protocol}, and \texttt{util} packages, compiled with Bouncy Castle (\texttt{bcprov-jdk18on-1.86.jar}) on Oracle JDK~25.
+
+\begin{figure}[ht!]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    box/.style={
+        rectangle, draw=black!75, thick, rounded corners=3pt,
+        fill=gray!6, align=center, font=\scriptsize,
+        minimum height=1.35cm, minimum width=3.1cm, inner sep=4pt
+    },
+    pkibanner/.style={
+        rectangle, draw=blue!55!black, dashed, rounded corners=3pt,
+        fill=blue!4, align=center, font=\scriptsize,
+        minimum width=14.6cm, inner sep=4pt
+    },
+    arrow/.style={-{Stealth[length=2.2mm,width=1.6mm]}, thick, draw=black!80}
+]
+    \node[pkibanner] (pki) at (5.4, 2.95) {\textbf{Pre-Provisioned 3-Tier X.509v3 PKI (\texttt{secp256r1} / \texttt{SHA256withECDSA})}\\Root CA (\texttt{CN=3S-Root-CA, pathLen=1}) $\to$ Intermediate CA (\texttt{CN=3S-Intermediate-CA, pathLen=0}) $\to$ Leaf Chains: \texttt{as, ss, proxy, admin, users/*}};
+
+    \node[box] (mgmt) at (0, 1.45) {\textbf{Admin / MgmtClient}\\\texttt{auth.MgmtClient}\\\texttt{admin-chain.pem + admin.key}};
+    \node[box, fill=green!5, draw=green!45!black] (as) at (5.0, 1.45) {\textbf{Authentication Server (:8443)}\\\texttt{auth.AuthServer} (Ext.\ Kerberos v5)\\\texttt{MGMT} (T10/11) $|$ \texttt{AUTH} (T20/21)\\\texttt{UserRegistry} (\texttt{users.json}, Argon2id)};
+
+    \node[box] (browser) at (0, -0.45) {\textbf{Web Browser Client}\\HTML5 \texttt{<video>} + \texttt{/login}\\\texttt{http://localhost:8080/}};
+    \node[box, fill=orange!6, draw=orange!55!black] (proxy) at (5.0, -0.45) {\textbf{Secure Proxy (:8080)}\\\texttt{ProxySocketServer} + \texttt{Authenticator}\\JWT Cache $|$ Ephemeral ECDH + HKDF};
+    \node[box, fill=violet!5, draw=violet!55!black, minimum width=3.8cm] (ss) at (10.7, -0.45) {\textbf{Secure Stream Server (:8081)}\\\texttt{server.StreamServer} (Policy + AEAD)\\JWT + Proxy Verify $|$ \texttt{0x1301/02/03}\\\texttt{ss-chain.pem} $|$ \texttt{media/*.mp4}};
+
+    \draw[arrow] (mgmt.east) -- node[above, font=\tiny, align=center] {1.\ ECIES+ECDSA} node[below, font=\tiny] {Register/Mod/Del} (as.west);
+    \draw[arrow] ([yshift=2.5mm]browser.east) -- node[above, font=\tiny] {HTTP GET/Range} ([yshift=2.5mm]proxy.west);
+    \draw[arrow] ([yshift=-2.5mm]proxy.west) -- node[below, font=\tiny] {Plaintext MP4} ([yshift=-2.5mm]browser.east);
+    \draw[arrow] ([xshift=-2.5mm]proxy.north) -- ([xshift=-2.5mm]as.south);
+    \draw[arrow] ([xshift=2.5mm]as.south) -- node[right, font=\tiny, align=left] {2.\ Claim (T20)\\/ JWT APC (T21)} ([xshift=2.5mm]proxy.north);
+    \draw[arrow] ([yshift=2.5mm]proxy.east) -- node[above, font=\tiny] {3.\ T1 ClientHello, T3 Finished} ([yshift=2.5mm]ss.west);
+    \draw[arrow] ([yshift=-2.5mm]ss.west) -- node[below, font=\tiny] {4.\ T2 Hello, T4/T6/T5 Stream} ([yshift=-2.5mm]proxy.east);
+\end{tikzpicture}%
+}
+\caption{System architecture of 3S+ (Work Assignment \#2) with 3-tier X.509v3 PKI trust anchor.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Pre-Provisioned 3-Tier X.509v3 PKI (\texttt{pki.PkiSetup} \& \texttt{pki.CertValidator})}
+During setup, \texttt{PkiSetup.bootstrapDefaultPki()} generates a 3-tier X.509v3 hierarchy using \texttt{secp256r1} ECDSA keys and \texttt{SHA256withECDSA} signatures:
+\begin{itemize}
+    \item \textbf{Root CA:} Self-signed anchor (\texttt{CN=3S-Root-CA, O=FCT-NOVA-CSS, C=PT}) with 3-year validity, critical \texttt{BasicConstraints(pathLen=1)}, and \texttt{KeyUsage=keyCertSign|cRLSign}.
+    \item \textbf{Intermediate CA:} Signed by the Root CA (\texttt{CN=3S-Intermediate-CA}) with critical \texttt{BasicConstraints(pathLen=0)} and \texttt{KeyUsage=keyCertSign|cRLSign}.
+    \item \textbf{Entity \& User Leaf Chains:} End-entity chains (\texttt{as-chain.pem} for \texttt{3S-AuthServer}, \texttt{ss-chain.pem} for \texttt{3S-StreamServer}, \texttt{proxy-chain.pem} for \texttt{3S-Proxy}, and \texttt{admin-chain.pem} for \texttt{3S-Admin}; 3-year validity) plus per-user chains minted upon registration at \texttt{pki/users/<safeId>-chain.pem} (1-year validity), each carrying critical \texttt{BasicConstraints(false)} and \texttt{KeyUsage=digitalSignature|keyAgreement}.
+\end{itemize}
+Every endpoint validates peer chains via \texttt{CertValidator.verifyChain()}, which enforces: (1) non-empty chain, (2) \texttt{checkValidity(now)} on every certificate, (3) \texttt{BasicConstraints} $\ge 0$ on all issuer certificates, (4) strict Issuer/Subject DN chaining and signature verification along the path, (5) exact byte or signature anchoring to \texttt{trustedRoot}, and (6) leaf Common Name prefix validation.
+
+\subsection{Wire Framing \& Deterministic Canonical JSON (\texttt{protocol} \& \texttt{util})}
+Because TCP provides an unframed byte stream, every \texttt{3S+} message is encapsulated as $\texttt{Header (9 B)} \parallel \texttt{Payload}$ in Big-Endian network byte order: $\texttt{Version (2B = 2)} \parallel \texttt{Release (2B = 0)} \parallel \texttt{Type (1B)} \parallel \texttt{PayloadSize (4B)}$. For DoS mitigation, \texttt{ProtocolHeader.read()} rejects negative lengths or payloads exceeding $\texttt{MAX\_PAYLOAD\_SIZE} = 4\text{ MiB}$ prior to buffer allocation, while \texttt{ProtocolMessage.readFrom()} uses \texttt{readFully()} to eliminate partial TCP reads. All signed JSON payloads are serialized using \texttt{MiniJson.toCanonicalBytes()}, which lexicographically sorts object keys so ECDSA signatures are byte-deterministic across components. Table~\ref{tab:msgtypes} summarizes all \texttt{3S+} v2.0 message types.
+
+\begin{table}[ht!]
+\centering
+\caption{Complete 3S+ v2.0 wire protocol message registry (9-byte plaintext framing header).}
+\label{tab:msgtypes}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{r l l X}
+\toprule
+\textbf{Type} & \textbf{Identifier} & \textbf{Direction} & \textbf{Purpose \& Cryptographic Protection} \\
+\midrule
+\texttt{10 / 11} & \texttt{MGMT\_REQ / MGMT\_RESP} & Admin/Proxy $\leftrightarrow$ AS & User CRUD (\texttt{REGISTER}, \texttt{MODIFY}, \texttt{DELETE}, \texttt{GET}); ECIES body + ECDSA sig + nonce. \\
+\texttt{20 / 21} & \texttt{AUTH\_CLAIM / AUTH\_PROOF} & Proxy $\leftrightarrow$ AS & 2-message authentication: \texttt{ClaimingCredential} $\to$ signed JWT \texttt{AuthenticationProofCredential}. \\
+\texttt{1} & \texttt{CLIENT\_HELLO} & Proxy $\to$ SS & Presents JWT APC, proposed suites, ephemeral ECDH pubkey, nonce, Proxy cert \& ECDSA sig. \\
+\texttt{2} & \texttt{SERVER\_HELLO} & SS $\to$ Proxy & Selected suite (or policy rejection), server ECDH pubkey, \texttt{nonceBinding}, \texttt{transcriptHash}, SS sig. \\
+\texttt{3} & \texttt{CLIENT\_FINISHED} & Proxy $\to$ SS & AEAD-encrypted key confirmation (\texttt{p2sKey}, \texttt{seq=1}) + media name \& optional HTTP \texttt{Range}. \\
+\texttt{4} & \texttt{MEDIA\_BLOCK} & SS $\to$ Proxy & AEAD-encrypted 4096~B media chunk (or HTTP header block) with \texttt{epoch}, \texttt{seqNum}, full AAD. \\
+\texttt{6} & \texttt{REKEY} & SS $\to$ Proxy & Mid-stream epoch advancement every 256 blocks carrying AEAD-encrypted 32~B \texttt{rekeyNonce}. \\
+\texttt{5} & \texttt{END\_BLOCK} & SS $\to$ Proxy & Authenticated end-of-stream marker binding \texttt{seqF}, \texttt{originalFileSize}, \texttt{"END"}, and nonce. \\
+\texttt{255} & \texttt{ERROR (ErrorAlert)} & Any $\to$ Peer & Explicit protocol/security/policy error diagnostic prior to socket termination. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Authentication Service \& Secure Management API (MS1)}
+
+\subsection{Persistent User Registry (\texttt{auth.UserRegistry})}
+The Authentication Server persists user records in \texttt{data/users.json} using atomic write-and-rename (\texttt{users.json.tmp} $\to$ \texttt{REPLACE\_EXISTING}) under synchronized access. Each \texttt{UserRecord} satisfies every mandatory WA2 Section~2.1.1 field, as detailed in Table~\ref{tab:registry}. Unlike general-purpose hashes (SHA-2/SHA-3), \textbf{Argon2id (v1.3)} is memory-hard (64~MiB RAM per evaluation across 2 lanes and 3 iterations) and combines data-dependent and data-independent memory access, resisting both side-channel leaks and massively parallel GPU/ASIC offline brute-force cracking if the database leaks. Password verification uses constant-time comparison via \texttt{MessageDigest.isEqual()}.
+
+\begin{table}[ht!]
+\centering
+\caption{Persistent \texttt{UserRecord} schema stored in \texttt{data/users.json} (WA2 Section~2.1.1 compliance).}
+\label{tab:registry}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{JSON Field(s)} & \textbf{Type / Encoding} & \textbf{Example Value} & \textbf{Security Purpose} \\
+\midrule
+\texttt{primaryId} & \texttt{String} (email) & \texttt{"alice@fct.unl.pt"} & Unique primary user identifier \& lookup key. \\
+\texttt{secondaryIds} & \texttt{List<String>} & \texttt{["alice", "ali"]} & Registered aliases verified in \texttt{ClaimingCredential}. \\
+\texttt{attributes} & \texttt{Map<String,String>} & \texttt{\{"role":"viewer","tier":"hd"\}} & Authorization attributes embedded into JWT APC. \\
+\texttt{accountStatus} & \texttt{Enum} & \texttt{ACTIVE} / \texttt{BLOCKED} & Account state enforced before credential checks. \\
+\texttt{failedAttempts}, \texttt{failedThreshold} & \texttt{int}, \texttt{int} & \texttt{0}, \texttt{3} & Failed login counter \& lockout threshold (default 3). \\
+\texttt{passwordHash}, \texttt{passwordSalt} & \texttt{Base64 (32B, 16B)} & 32~B digest, 16~B salt & Argon2id verifier \& CSPRNG per-user salt. \\
+\texttt{argon2Iterations}, \texttt{argon2MemoryKB}, \texttt{argon2Parallelism} & \texttt{int}, \texttt{int}, \texttt{int} & \texttt{3}, \texttt{65536}, \texttt{2} & Persisted Argon2id v1.3 work-factor parameters. \\
+\texttt{ecdsaPublicKey} & \texttt{Base64 X.509 SPKI} & \texttt{secp256r1} public key & Verifies user ECDSA signature in \texttt{ClaimingCredential}. \\
+\texttt{certChainPath} & \texttt{String} (path) & \texttt{pki/users/alice\_fct.unl.pt-chain.pem} & Filesystem pointer to user's X.509v3 chain. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Secure Management API (\texttt{TYPE\_10\_MGMT\_REQ} / \texttt{TYPE\_11\_MGMT\_RESP})}
+Administrative operations (\texttt{REGISTER}, \texttt{MODIFY}, \texttt{DELETE}, \texttt{GET}) are exposed via \texttt{AuthServer} and invoked by \texttt{auth.MgmtClient}. During \texttt{registerNewUser()}, the client generates the user's \texttt{secp256r1} ECDSA keypair locally (persisting the private key under \texttt{pki/users/<safeId>.key}) and sends only \texttt{ecdsaPublicKey} to the AS, so the server never possesses user private keys. Each request envelope carries \texttt{\{op, nonce (24B), timestamp, encryptedBody, callerCertChain, signature\}} where \texttt{encryptedBody} is \textbf{ECIES-encrypted} (Bouncy Castle \texttt{ECIES} over \texttt{secp256r1}) under the AS's public key so passwords are protected in transit. \texttt{AuthServer.handleMgmtRequest()} verifies: (1) the caller's X.509v3 chain against \texttt{trustedRoot} and restricts CN to \texttt{3S-Admin*} or \texttt{3S-Proxy*}; (2) the ECDSA signature over canonical JSON; (3) timestamp freshness ($|\text{now} - \text{timestamp}| \le 60\text{ s}$) and nonce uniqueness in \texttt{seenNonces} (120~s TTL); and (4) decrypts the body and returns an AS-signed \texttt{TYPE\_11\_MGMT\_RESP} echoing the request \texttt{nonce}. On \texttt{REGISTER}, the AS automatically mints the user's X.509v3 chain via \texttt{PkiSetup.issueUserCertChain()}; on \texttt{MODIFY}, setting \texttt{accountStatus=ACTIVE} resets \texttt{failedAttempts=0} to unblock locked accounts.
+
+\section{Secure Two-Message Authentication Protocol (MS2 \& MS3)}
+
+\subsection{Reference Model \& Departures from Kerberos v5}
+Our authentication protocol uses the \textbf{Kerberos v5} ticket-issuing model (WA2 Section~2.1.2.4) as design inspiration: the \texttt{AuthServer} acts as the Kerberos Authentication Service issuing an audience-scoped credential (ticket), which the \texttt{Proxy} later presents to the \texttt{StreamServer}. To satisfy all WA2 requirements, our design deliberately departs from classical Kerberos v5 in four ways:
+\begin{enumerate}
+    \item \textbf{Asymmetric PKI instead of Symmetric Long-Term Keys:} All inter-entity trust relies on pre-provisioned X.509v3 certificate chains, \texttt{SHA256withECDSA} signatures, and \texttt{ECIES} encryption, eliminating shared symmetric keys between AS and Stream Server.
+    \item \textbf{Strict Two-Message Exchange:} Classical Kerberos splits AS and TGS exchanges into four messages; \texttt{3S+} collapses user+proxy authentication and ticket issuance into a single request-response pair (\texttt{TYPE\_20\_AUTH\_CLAIM} $\to$ \texttt{TYPE\_21\_AUTH\_PROOF}).
+    \item \textbf{Self-Contained JWT Ticket (\texttt{3S-APC+JWT}):} Instead of an opaque server-key-encrypted ticket, the AS issues an \texttt{ES256}-signed JWT carrying the AS X.509v3 chain, allowing any authorized Stream Server to verify authenticity offline against \texttt{trustedRoot}.
+    \item \textbf{Integrated Multi-Factor \& Proxy Binding:} The user's password verifier (Argon2id via ECIES) and user ECDSA private key signature are verified jointly alongside the Proxy's X.509v3 identity, and the resulting ticket binds \texttt{proxyPubKey} (holder-of-key) to prevent stolen-ticket reuse.
+\end{enumerate}
+
+\subsection{Message 1 -- Claiming Credential (\texttt{TYPE\_20\_AUTH\_CLAIM})}
+Constructed by \texttt{AuthCredentials.ClaimingCredential.createAndSign()} in \texttt{ProxyAuthenticator}, Message~1 contains all mandatory WA2 Section~2.1.2.1 fields: \texttt{primaryId}, \texttt{secondaryIds}, \texttt{attributes}, a 32-byte random \texttt{challengeNonce}, \texttt{encryptedPasswordProof} (ECIES encryption under AS's public key of canonical JSON \texttt{\{primaryId, password, challengeNonce, timestamp\}}), \texttt{validityStart} and \texttt{validityEnd} (strictly bounded to 30--150~s), \texttt{proxyId}, \texttt{targetAudience} (\texttt{"3S-StreamServer"}), and \texttt{userPublicKey}. Crucially, per Section~2.1.2.1, the user's ECDSA signature (\texttt{userSignature}) covers the canonical JSON of \textbf{all Claiming Credential fields except \texttt{userPublicKey} itself} (and outer signatures). The Proxy then appends \texttt{proxyCertChain} and signs the complete credential with \texttt{proxySignature}.
+
+\subsection{Message 2 -- Authentication-Proof Credential (\texttt{TYPE\_21\_AUTH\_PROOF}) \& Validation}
+Upon receiving \texttt{TYPE\_20}, \texttt{AuthServer.handleAuthClaim()} enforces: (1) Proxy X.509v3 chain (\texttt{CN=3S-Proxy*}) and \texttt{proxySignature}; (2) $\texttt{challengeNonce.length} \ge 16$ and uniqueness in \texttt{seenNonces} (\texttt{AUTH:<nonce>}, 300~s TTL); (3) validity span $30 \le (\texttt{validityEnd} - \texttt{validityStart}) \le 150\text{ s}$ and start skew $|\text{now} - \texttt{validityStart}| \le 30\text{ s}$; (4) active user lookup (rejecting \texttt{BLOCKED} accounts immediately); (5) exact subset/value match of \texttt{secondaryIds} and \texttt{attributes}; (6) byte equality of \texttt{userPublicKey} against the registered key (and user cert chain if present) plus \texttt{userSignature} verification; and (7) ECIES decryption of \texttt{passwordProof} (verifying inner \texttt{primaryId} and \texttt{challengeNonce} binding) and Argon2id verification. Any failure in steps (5)--(7) increments \texttt{failedAttempts}; reaching \texttt{failedThreshold} transitions the account to \texttt{BLOCKED} and persists it before returning an AS-signed error bound to \texttt{challengeNonce}.
+
+On success, AS resets \texttt{failedAttempts} and returns an \texttt{AuthenticationProofCredential} containing \texttt{asCertChain} and an \texttt{ES256} JWT (\texttt{typ="3S-APC+JWT"}, \texttt{iss="3S-AuthServer"}, \texttt{jti} UUID, \texttt{sub}, \texttt{proxyId}, \texttt{proxyPubKey}, \texttt{aud="3S-StreamServer"}, \texttt{iat}, \texttt{nbf}, \texttt{exp}, \texttt{attributes}, and \texttt{nonceBinding}):
+\[
+\texttt{nonceBinding} = \text{Base64}\!\left(\text{SHA-256}\!\left(\text{``3S-APC-BIND''} \parallel \texttt{challengeNonce} \parallel \texttt{primaryId} \parallel \texttt{proxyId}\right)\right)
+\]
+\texttt{ProxyAuthenticator} verifies the AS chain, \texttt{ES256} signature, issuer, audience, clock window ($\text{now}+5 \ge \texttt{nbf}$, $\text{now} \le \texttt{exp}$, span 30--150~s), and exact \texttt{nonceBinding} against its generated \texttt{challengeNonce}. Valid tickets are cached and automatically refreshed 5~seconds prior to expiry.
+
+\begin{flushleft}
+\textbf{Credential Wire Formats (WA2 Section~2.1.2.3 -- Canonical JSON \& ES256 JWT):}\\
+\textbf{\texttt{ClaimingCredential}:} \texttt{\{primaryId, secondaryIds[], attributes\{\}, challengeNonce, encryptedPasswordProof, validityStart, validityEnd, proxyId, targetAudience, userPublicKey, userSignature, proxyCertChain[], proxySignature\}}\\
+\textbf{JWT APC Header:} \texttt{\{"alg":"ES256", "typ":"3S-APC+JWT", "kid":"3S-AuthServer"\}}\\
+\textbf{JWT APC Claims:} \texttt{\{"jti", "iss", "sub", "proxyId", "proxyPubKey", "aud", "iat", "nbf", "exp", "nonceBinding", "attributes"\}}
+\end{flushleft}
+
+\section{Secure Streaming Protocol \& Key Management (MS4, MS5, MS7, MS8)}
+Figure~\ref{fig:seq} illustrates the complete end-to-end \texttt{3S+} message flow across authentication, key establishment, AEAD streaming, and mid-stream epoch ratcheting.
+
+\begin{figure}[ht!]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >=Stealth]
+    \node[draw, rounded corners=2pt, fill=orange!8, minimum width=2.5cm] (p) at (0, 0) {\textbf{Secure Proxy}};
+    \node[draw, rounded corners=2pt, fill=green!8, minimum width=2.5cm] (a) at (5.5, 0) {\textbf{Auth Server (AS)}};
+    \node[draw, rounded corners=2pt, fill=violet!8, minimum width=2.5cm] (s) at (11.0, 0) {\textbf{Stream Server (SS)}};
+
+    \draw[dashed, gray] (p.south) -- (0, -6.15);
+    \draw[dashed, gray] (a.south) -- (5.5, -6.15);
+    \draw[dashed, gray] (s.south) -- (11.0, -6.15);
+
+    \draw[->, thick] (0, -0.85) -- node[above, font=\tiny] {\texttt{T20 ClaimingCredential} (ECIES pw, nonce, 30--150s, UserSig, ProxySig+Chain)} (5.5, -0.85);
+    \draw[->, thick] (5.5, -1.40) -- node[above, font=\tiny] {\texttt{T21 AuthenticationProofCredential} (\texttt{ES256} JWT + \texttt{nonceBinding} + AS Chain)} (0, -1.40);
+
+    \draw[->, thick] (0, -2.20) -- node[above, font=\tiny] {\texttt{T1 ClientHello} (\texttt{sid}, JWT APC, \texttt{proposedSuites}, $pk_P^{\text{ECDH}}$, \texttt{proxyNonce}, ProxyChain+Sig)} (11.0, -2.20);
+    \draw[->, thick] (11.0, -2.80) -- node[above, font=\tiny] {\texttt{T2 ServerHello} (\texttt{selectedSuite}, $pk_S^{\text{ECDH}}$, \texttt{serverNonce}, \texttt{nonceBinding}, \texttt{transcriptHash}, SSChain+Sig)} (0, -2.80);
+    \node[draw, fill=gray!10, rounded corners=2pt, font=\tiny, minimum width=10.6cm] at (5.5, -3.35) {Both peers: $Z = \text{ECDH}(sk, pk') \to \text{HKDF}(\text{salt}=H(\text{sid} \parallel n_P \parallel n_S), Z) \to \{s2pKey, s2pIv, p2sKey, p2sIv, rekeySecret\}$; zeroize $Z, sk$};
+    \draw[->, thick] (0, -3.90) -- node[above, font=\tiny] {\texttt{T3 ClientFinished} ($\text{AEAD}_{p2sKey, \text{seq}=1}$: \texttt{verifyTag(serverNonce, transcriptHash)} + \texttt{mediaName} + \texttt{Range})} (11.0, -3.90);
+
+    \draw[->, thick] (11.0, -4.65) -- node[above, font=\tiny] {\texttt{T4 MediaBlock} [\texttt{seq=1..N}] (HTTP Headers + 4096~B MP4 chunks, AEAD with $\text{IV}_{\text{seq}} = \text{BaseIV} \oplus \text{seq}$, AAD)} (0, -4.65);
+    \draw[->, thick, dashed, orange!60!black] (11.0, -5.25) -- node[above, font=\tiny] {\texttt{T6 REKEY} [every 256 blocks] (AEAD \texttt{rekeyNonce} $\to$ HKDF ratchet \texttt{epoch+1})} (0, -5.25);
+    \draw[->, thick] (11.0, -5.85) -- node[above, font=\tiny] {\texttt{T5 END\_BLOCK} (AEAD: \texttt{seqF}, \texttt{originalFileSize}, \texttt{"END"}, 16~B nonce) $\to$ Proxy prints Sec.~4 Metrics} (0, -5.85);
+\end{tikzpicture}%
+}
+\caption{End-to-end 3S+ protocol sequence diagram across authentication, handshake, and AEAD streaming.}
+\label{fig:seq}
+\end{figure}
+
+\subsection{TLS 1.3-Inspired Ciphersuite Negotiation (\texttt{crypto.CipherSuite})}
+Table~\ref{tab:suites} lists the three TLS~1.3-inspired ciphersuites implemented in \texttt{CipherSuite} (MS7). During \texttt{Type 1 ClientHello}, the Proxy submits an ordered list of supported suites; \texttt{CipherSuite.negotiate()} selects the highest-priority suite in the Stream Server's configured policy (\texttt{policySuites}) that is present in the Proxy's proposal. If no suite satisfies server policy, the server returns a signed \texttt{Type 2 ServerHello} with \texttt{accepted=false} and terminates the session, preventing any client-forced downgrade to unapproved suites.
+
+\begin{table}[ht!]
+\centering
+\caption{Supported TLS 1.3-inspired ciphersuites in 3S+ (\texttt{crypto.CipherSuite}).}
+\label{tab:suites}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{l l l l X r}
+\toprule
+\textbf{Ciphersuite (Wire Name)} & \textbf{Code} & \textbf{Status} & \textbf{AEAD \& Key/IV} & \textbf{Hash / HKDF / Signature} & \textbf{Rank} \\
+\midrule
+\texttt{TLS\_AES\_128\_GCM\_SHA256} & \texttt{0x1301} & Mandatory & \texttt{AES/GCM/NoPadding} (128b, 12B) & SHA-256 / HmacSHA256 / SHA256withECDSA & 3 \\
+\texttt{TLS\_AES\_256\_GCM\_SHA384} & \texttt{0x1302} & Recommended & \texttt{AES/GCM/NoPadding} (256b, 12B) & SHA-384 / HmacSHA384 / SHA384withECDSA & 1 \\
+\texttt{TLS\_CHACHA20\_POLY1305\_SHA256} & \texttt{0x1303} & Recommended & \texttt{ChaCha20-Poly1305} (256b, 12B) & SHA-256 / HmacSHA256 / SHA256withECDSA & 2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Authenticated Ephemeral ECDH Handshake \& HKDF Key Schedule}
+In \texttt{Type 1 ClientHello}, the Proxy transmits a 16-byte \texttt{sessionId}, its JWT \texttt{AuthenticationProofCredential}, \texttt{proposedCiphersuites}, an ephemeral \texttt{secp256r1} public key $pk_P$, a 32-byte \texttt{proxyNonce}, \texttt{proxyCertChain}, and an ECDSA signature over the canonical payload. \texttt{StreamServer} validates: (i) Proxy chain (\texttt{CN=3S-Proxy*}) and ECDSA signature; (ii) \texttt{proxyNonce} freshness in \texttt{seenProxyNonces} (300~s TTL); (iii) the JWT ticket against \texttt{trustedRoot}, audience \texttt{3S-StreamServer}, and 30--150~s validity; and (iv) \textbf{holder-of-key binding} ($\texttt{proxyLeaf.getPublicKey()} == \texttt{claims.proxyPubKey}$), ensuring a stolen JWT cannot be replayed by another proxy.
+
+\texttt{StreamServer} then generates an ephemeral \texttt{secp256r1} keypair $(sk_S, pk_S)$ and 32-byte \texttt{serverNonce}, computes $\texttt{transcriptHash} = H_{\text{suite}}(\texttt{rawClientHello})$ and $\texttt{nonceBinding} = \text{SHA-256}(\text{``3S+-HELLO-BIND''} \parallel \texttt{proxyNonce} \parallel \texttt{serverNonce})$, and signs \texttt{Type 2 ServerHello} using the negotiated signature algorithm. The Proxy verifies the server chain (\texttt{CN=3S-StreamServer*}), confirms the selected suite was in its original proposal, checks \texttt{nonceBinding} and \texttt{transcriptHash} (anti-downgrade), and verifies the server's ECDSA signature.
+
+Both peers compute $Z = \text{ECDH}(sk, pk')$ and derive directional keys and base IVs via \textbf{RFC~5869 HKDF} parameterized by the negotiated ciphersuite's hash/HMAC algorithm (\texttt{CryptoEngine.deriveSessionKeyMaterial()}), immediately zeroizing $Z$, $\text{PRK}$, and ephemeral private key references:
+\[
+\text{salt} = H_{\text{suite}}(\texttt{sessionId} \parallel \texttt{proxyNonce} \parallel \texttt{serverNonce}), \quad
+\text{PRK} = \text{HKDF-Extract}_{\text{HMAC}}(\text{salt}, Z)
+\]
+\[
+\{\texttt{s2pKey}, \texttt{s2pIv}, \texttt{p2sKey}, \texttt{p2sIv}, \texttt{rekeySecret}\} = \text{HKDF-Expand}_{\text{HMAC}}(\text{PRK}, \text{label}_k \parallel \texttt{transcriptHash}, \text{len}_k)
+\]
+Finally, the Proxy sends \texttt{Type 3 ClientFinished} encrypted with AEAD under $(\texttt{p2sKey}, \texttt{p2sBaseIv})$ at $\texttt{seq}=1$, embedding $\texttt{verifyTag} = H_{\text{suite}}(\text{``3S+-CLIENT-FINISHED''} \parallel \texttt{serverNonce} \parallel \texttt{transcriptHash})$ and the requested \texttt{mediaName} (plus any HTTP \texttt{Range} header). The Stream Server verifies \texttt{verifyTag} in constant time and enforces canonical path confinement (\texttt{file.startsWith(mediaRoot)}) against directory traversal before transmitting any media block, confirming mutual key possession and hiding the requested filename from eavesdroppers.
+
+\subsection{AEAD Streaming, Application-Level Anti-Replay \& Mid-Stream Ratcheting (MS8)}
+Media blocks (\texttt{Type 4}) are protected with AEAD (\texttt{AES-128/256-GCM} or \texttt{ChaCha20-Poly1305}). Both constructions combine a stream-cipher keystream (AES-CTR / ChaCha20) for semantic confidentiality with a universal-hash 128-bit MAC tag (GHASH / Poly1305) over ciphertext and Additional Authenticated Data (AAD), failing atomically on any single-bit modification without revealing plaintext. To prevent nonce reuse across blocks while avoiding per-block IV wire overhead, \texttt{CryptoEngine.derivePerMessageIV()} constructs TLS~1.3-style implicit nonces:
+\[
+\text{IV}_{\texttt{seq}}[i] = \text{BaseIV}[i] \oplus \text{BigEndian64}(\texttt{seqNum})[i - 4] \;\;(4 \le i < 12), \quad
+\text{AAD} = \texttt{sessionId} \parallel \texttt{epoch} \parallel \texttt{seqNum} \parallel \texttt{msgType} \parallel 0
+\]
+Because AEAD alone does not prevent an attacker from replaying or reordering previously valid blocks, the Proxy enforces strict monotonic ordering ($\texttt{mb.seqNum()} == \texttt{expectedSeq}$ and $\texttt{mb.epoch()} == \texttt{keys.getEpoch()}$) prior to decryption. Furthermore, as an \textbf{MS8 highlight}, every $\texttt{REKEY\_INTERVAL\_BLOCKS} = 256$ blocks (1~MiB), \texttt{StreamServer} emits an AEAD-protected \texttt{Type 6 REKEY} message carrying a fresh 32-byte \texttt{rekeyNonce}. Both endpoints ratchet via \texttt{CryptoEngine.ratchetEpoch()} ($\text{PRK} = \text{HKDF-Extract}(\texttt{rekeyNonce}, \texttt{rekeySecret})$) to advance to $\texttt{epoch} + 1$ with fresh $(\texttt{s2pKey}, \texttt{s2pBaseIv}, \texttt{rekeySecret})$, discarding old epoch keys. Stream completion is authenticated by \texttt{Type 5 END\_BLOCK} binding \texttt{seqF}, \texttt{originalFileSize}, \texttt{"END"}, and a 16-byte nonce, detecting any TCP truncation attack.
+
+\section{Threat Model \& Security Analysis}
+We evaluate \texttt{3S+} under an active Dolev--Yao network adversary controlling the links between the Proxy, Authentication Server, and Stream Server. The adversary can eavesdrop on, modify, inject, forge, replay, reorder, delay, or drop any protocol message. In accordance with WA2 Section~3, endpoint hosts (OS, JVM memory, local key files), underlying standard cryptographic primitives (\texttt{AES}, \texttt{ChaCha20-Poly1305}, \texttt{ECDH/ECDSA secp256r1}, \texttt{ECIES}, \texttt{Argon2id}, \texttt{SHA-256/384}), and initial PKI root provisioning are assumed trusted and outside the scope of cryptographic defeat.
+
+\begin{table}[ht!]
+\centering
+\caption{Mapping of identified threats (WA2 Section~3 \& Section~1.2) to 3S+ mitigation mechanisms.}
+\label{tab:threats}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} X}
+\toprule
+\textbf{Threat / Attack Vector} & \textbf{3S+ Mitigation Mechanism \& Verification} \\
+\midrule
+Password guessing \& offline DB leak & Salted \textbf{Argon2id} (16~B random salt, 64~MiB memory, $t=3$, $p=2$) defeats GPU/ASIC cracking; online brute-force is blocked by per-user \texttt{failedThreshold} lockout (\texttt{BLOCKED} status). \\
+Auth replay \& credential reuse & 32~B \texttt{challengeNonce} tracked in \texttt{AuthServer.seenNonces} (300~s TTL); JWT \texttt{nonceBinding} ties response to claim; StreamServer enforces \texttt{seenProxyNonces} and holder-of-key \texttt{proxyPubKey}. \\
+Forgery / modification of credentials & \texttt{ClaimingCredential} protected by User ECDSA (excluding \texttt{userPublicKey}) + Proxy ECDSA; JWT APC signed with AS \texttt{ES256}; \texttt{MGMT} requests ECIES-encrypted and ECDSA-signed over canonical JSON. \\
+Use of expired credentials & AS enforces 30--150~s validity span and $\pm 30$~s clock skew; both Proxy and StreamServer verify \texttt{nbf}, \texttt{exp}, and 30--150~s span on every JWT presentation; X.509v3 \texttt{checkValidity()} enforced on all chains. \\
+MitM against Auth Protocol (Proxy--AS) & Mutual X.509v3 chain verification to \texttt{3S-Root-CA}; password proof ECIES-encrypted under AS public key; User + Proxy ECDSA signatures; AS-signed success/error responses bound to \texttt{challengeNonce}. \\
+MitM \& downgrade on Key Agreement (Proxy--SS) & Ephemeral ECDH keys authenticated by Proxy/Server X.509v3 ECDSA signatures; $\texttt{transcriptHash} = H(\texttt{rawClientHello})$ signed in \texttt{ServerHello}, bound into HKDF info, and confirmed in AEAD \texttt{Type 3}. \\
+Media eavesdropping, tampering, replay, reorder, truncation & AEAD encryption with 128-bit tags; implicit nonces $\text{BaseIV} \oplus \texttt{seqNum}$; AAD binding $\texttt{sessionId}\parallel\texttt{epoch}\parallel\texttt{seqNum}\parallel\texttt{type}$; strict monotonic \texttt{expectedSeq} check; authenticated \texttt{Type 5 END\_BLOCK}. \\
+Session key compromise (Forward \& Backward Secrecy) & Fresh ephemeral \texttt{secp256r1} ECDH per session with immediate private-key/shared-secret erasure provides Perfect Forward Secrecy; mid-stream \texttt{Type 6 REKEY} ratcheting isolates keys across 256-block epochs. \\
+DoS \& protocol message-order attacks & $\texttt{MAX\_PAYLOAD\_SIZE} = 4\text{ MiB}$ bounds memory allocation; sliding-window per-IP rate limiting (120~req/min AS, 240~req/min SS) + 15~s socket timeouts; canonical \texttt{mediaRoot} path confinement; strict state-machine message type \& \texttt{seqNum} enforcement. \\
+Endpoint intrusion / primitive cryptanalysis & \emph{Explicitly Out of Scope} per WA2 Section~3 (trusted host execution environments and standard cryptographic assumptions). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Across these mechanisms, \texttt{3S+} satisfies all six WA2 Section~1.2 security properties: \textbf{Peer-Authentication} (3-tier X.509v3 + ECDSA + JWT holder-of-key), \textbf{Message Authenticity \& Integrity} (ECDSA signatures + AEAD 128-bit tags), \textbf{Replay Protection} (nonce caches + monotonic \texttt{seqNum}), \textbf{DoS Mitigation} (4~MiB framing cap, IP rate buckets, 15~s timeouts), \textbf{Message-Flow Order Protection} (strict protocol state machine + \texttt{transcriptHash} + sequential block counter), and \textbf{Forward \& Backward Secrecy} (ephemeral ECDH + HKDF \texttt{Type 6} epoch ratcheting).
+
+\section{Experimental Evaluation, Verification \& Limitations}
+
+\subsection{Testbench \& Automated Validation Suite (\texttt{tests.ProtocolTest})}
+We evaluated the system on Windows~11 (\texttt{Windows NT 10.0.26300.0}), Oracle JDK~\texttt{25.0.4.1 LTS}, and Bouncy Castle~\texttt{1.86} using our self-contained testbench (\texttt{java -cp "bin;lib/*" -ea tests.ProtocolTest}). The testbench bootstraps a fresh PKI, starts live \texttt{AuthServer} and \texttt{StreamServer} sockets on loopback TCP, and executes six verification stages (Table~\ref{tab:tests}). Interactive browser streaming (\texttt{http://localhost:8080/}) and live network attack injection (\texttt{ProtocolTest attack}) are also supported.
+
+\begin{table}[ht!]
+\centering
+\caption{Automated functional and adversarial security validation results (\texttt{tests.ProtocolTest -ea}).}
+\label{tab:tests}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{l X r}
+\toprule
+\textbf{Test Stage} & \textbf{Verified Functional \& Adversarial Scenarios} & \textbf{Result} \\
+\midrule
+\textbf{[1/6] PKI} & 3-tier chain verification (\texttt{3S-StreamServer}); CN prefix mismatch rejection; untrusted rogue Root CA rejection. & \textbf{PASS} \\
+\textbf{[2/6] MGMT (MS1)} & ECIES+ECDSA \texttt{REGISTER}, \texttt{GET}, \texttt{MODIFY}, \texttt{DELETE}; forged ECDSA signature envelope rejection; post-delete \texttt{GET} failure. & \textbf{PASS} \\
+\textbf{[3/6] Auth (MS2/3)} & 2-message JWT issuance (90~s); rejection of 15~s ($<30$~s) \& 300~s ($>150$~s) windows; replay of same \texttt{challengeNonce}; attribute tampering; wrong user ECDSA key; 3-strike account lockout (\texttt{BLOCKED} rejected even with valid password); MGMT unblock \& re-auth. & \textbf{PASS} \\
+\textbf{[4/6] Handshake (MS4/7)} & Server policy rejection (\texttt{AES-256-GCM}-only server vs.\ \texttt{AES-128-GCM} proxy); forged JWT signature; expired JWT ($\texttt{exp} < \text{now}$); \texttt{ClientHello} replay (reused \texttt{proxyNonce}); MitM ciphersuite downgrade stripping; MitM ephemeral ECDH public key substitution. & \textbf{PASS} \\
+\textbf{[5/6] Stream (MS5/6/8)} & Byte-exact E2E streaming of \texttt{sample.mp4} (239,495~B) across all 3 suites; \texttt{bench\_1\_5mb.mp4} (384 blocks) triggering \texttt{Type 6 REKEY} (\texttt{epoch=1}); unit-level AEAD ciphertext bit-flip, sequence/AAD tampering, and post-ratchet epoch mismatch. & \textbf{PASS} \\
+\textbf{[6/6] Benchmark} & Full E2E authenticated handshake, streaming, epoch ratcheting, and metric collection across all 3 ciphersuites. & \textbf{PASS} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Experimental Streaming Metrics \& Multi-Suite Performance}
+Table~\ref{tab:bench} reports the exact experimental metrics recorded by \texttt{ProxySocketServer} during Stage~\texttt{[5/6]} (\texttt{media/sample.mp4}) and Stage~\texttt{[6/6]} (\texttt{media/bench\_1\_5mb.mp4}, 1.5~MiB, 384 blocks of 4096~B, crossing the 256-block \texttt{Type 6 REKEY} boundary).
+
+\begin{table}[ht!]
+\centering
+\caption{End-to-end streaming metrics and multi-suite benchmark results (JDK~25.0.4.1 LTS, 4096~B blocks).}
+\label{tab:bench}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{X r r r r r r r}
+\toprule
+\textbf{Media \& Negotiated Ciphersuite} & \textbf{Blocks} & \textbf{Plaintext (B)} & \textbf{Wire (B)} & \textbf{Overhead} & \textbf{Time (s)} & \textbf{Throughput} & \textbf{Epoch} \\
+\midrule
+\texttt{sample.mp4} -- all 3 suites (E2E) & 59 & 239,495 & 241,914 & +1.01\% & --- & Byte-exact & 0 \\
+\texttt{TLS\_AES\_128\_GCM\_SHA256} (\texttt{0x1301}) & 384 & 1,572,864 & 1,588,608 & +1.00\% & 0.0378 & 39.63 MB/s & 1 \\
+\texttt{TLS\_AES\_256\_GCM\_SHA384} (\texttt{0x1302}) & 384 & 1,572,864 & 1,588,608 & +1.00\% & 0.0253 & 59.22 MB/s & 1 \\
+\texttt{TLS\_CHACHA20\_POLY1305\_SHA256} (\texttt{0x1303}) & 384 & 1,572,864 & 1,588,608 & +1.00\% & 0.0177 & 84.94 MB/s & 1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Observations \& Overhead Analysis:} Each \texttt{Type 4 MediaBlock} incurs exactly \textbf{41 bytes} of framing and authentication overhead (9~B \texttt{ProtocolHeader} + 4~B \texttt{epoch} + 8~B \texttt{seqNum} + 4~B \texttt{ctLen} + 16~B AEAD tag), omitting the 12~B nonce on the wire via implicit $\text{BaseIV} \oplus \texttt{seqNum}$ derivation. For 4096-byte chunks, this produces a minimal \textbf{+1.00\%} wire overhead (improving on WA1's +1.10\%), with 0-byte discrepancy between Proxy-decrypted bytes and \texttt{X-3S-Original-File-Size} on full-file transfers. In browser playback, HTML5 \texttt{<video>} players issue HTTP \texttt{Range} requests (\texttt{206 Partial Content}) for \texttt{moov} atom probing and seeking, so total forwarded bytes reflect the requested ranges while remaining protected end-to-end inside \texttt{Type 3}/\texttt{Type 4}. Measured throughput progresses from \textbf{39.63~MB/s} (40,581.56~KB/s) on the first run to \textbf{59.22~MB/s} (60,643.39~KB/s) and \textbf{84.94~MB/s} (86,975.23~KB/s) as JVM HotSpot JIT warms up—exceeding typical HD/4K MPEG-4 streaming bitrates (1--5~MB/s) by an order of magnitude even when including ephemeral ECDH and mid-stream key ratcheting.
+
+\subsection{Limitations \& Future Work}
+\begin{itemize}
+    \item \textbf{Certificate \& Token Revocation:} Because JWTs are validated statelessly by \texttt{StreamServer} and X.509v3 chains lack CRL/OCSP checking, a compromised user or proxy certificate remains valid until expiry (mitigated for JWTs by the strict 30--150~s lifetime). Adding a compact CRL or AS push-revocation list is straightforward future work.
+    \item \textbf{Symmetric vs.\ Asymmetric Ratcheting:} \texttt{Type 6 REKEY} performs symmetric HKDF ratcheting from \texttt{rekeySecret}, providing forward secrecy against future key compromise; however, full post-compromise security against an adversary that dumps live session memory mid-stream would require periodic mid-stream ephemeral ECDH re-exchange.
+    \item \textbf{Registry Scalability \& Local Browser Loopback:} \texttt{UserRegistry} uses a synchronized JSON file suitable for prototype evaluation rather than a concurrent database or HSM keystore, and the local Browser--Proxy HTTP leg runs unencrypted on loopback within the trusted client host boundary.
+\end{itemize}
+
+\section{Milestones Compliance \& Conclusions}
+Table~\ref{tab:milestones} summarizes our compliance across all eight WA2 milestones (\texttt{MS1}--\texttt{MS8}).
+
+\begin{table}[ht!]
+\centering
+\caption{Compliance summary against WA2 milestones \texttt{MS1}--\texttt{MS8}.}
+\label{tab:milestones}
+\footnotesize
+\renewcommand{\arraystretch}{1.02}
+\begin{tabularx}{\textwidth}{l X l r}
+\toprule
+\textbf{Milestone} & \textbf{Requirement Summary} & \textbf{Implemented Components} & \textbf{Status} \\
+\midrule
+\textbf{MS1} & Auth Service \& Secure MGMT API (Register/Modify/Delete/Get) & \texttt{AuthServer}, \texttt{UserRegistry}, \texttt{MgmtClient}, \texttt{PkiSetup} & DONE \\
+\textbf{MS2} & 2-Message Auth Protocol (ECDSA + Argon2id 2FA $\to$ JWT/Error) & \texttt{AuthCredentials}, \texttt{AuthServer.handleAuthClaim} & DONE \\
+\textbf{MS3} & Secure Proxy with Auth Protocol \& JWT caching & \texttt{ProxyAuthenticator}, \texttt{ProxySocketServer} & DONE \\
+\textbf{MS4} & Stream Server JWT validation, policy negotiation, ECDH & \texttt{StreamServer}, \texttt{CipherSuite}, \texttt{CryptoEngine} & DONE \\
+\textbf{MS5} & Integrated AEAD Streaming Protocol in Proxy \& StreamServer & \texttt{HandshakePayloads} (T3/T4/T5), \texttt{CryptoEngine} & DONE \\
+\textbf{MS6} & End-to-end integration \& WA2 Section~4 metrics & \texttt{ProxySocketServer.printMetrics}, \texttt{ProtocolTest} & DONE \\
+\textbf{MS7} & Negotiation of $\ge 3$ TLS 1.3-inspired ciphersuites & \texttt{CipherSuite} (\texttt{0x1301}, \texttt{0x1302}, \texttt{0x1303}) & DONE \\
+\textbf{MS8} & Additional security highlights \& live attack verification & \texttt{Type 6 REKEY} ratcheting, IP rate-limit, \texttt{ProtocolTest attack} & DONE \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Conclusion:} This work successfully designed, implemented, and experimentally validated \textbf{3S+ (Secure Streaming Solution -- Part~II)}, transforming our WA1 streaming system into an authenticated, PKI-backed, cryptographically agile real-time media architecture. By combining a pre-provisioned 3-tier X.509v3 PKI, an Extended Kerberos v5 Authentication Service with Argon2id and ECIES/ECDSA multi-factor verification, short-lived holder-of-key JWT tickets, TLS~1.3-inspired policy negotiation, authenticated ephemeral ECDH + RFC~5869 HKDF key separation, and AEAD streaming with mid-stream \texttt{Type 6 REKEY} ratcheting, \texttt{3S+} defeats replay, forgery, downgrade, truncation, and MitM attacks while incurring just \textbf{+1.00\%} wire overhead and sustaining up to \textbf{84.94~MB/s} throughput.
+
+\end{document}
